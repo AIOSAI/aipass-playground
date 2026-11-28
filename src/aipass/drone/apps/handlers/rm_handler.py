@@ -1,9 +1,9 @@
 # =================== AIPass ====================
 # Name: rm_handler.py
 # Description: Contained safe-delete: in-tree targets move to the local .archive
-# Version: 1.11.0
+# Version: 1.12.0
 # Created: 2026-06-02
-# Modified: 2026-11-21
+# Modified: 2026-11-28
 # =============================================
 
 """Contained safe-delete handler.
@@ -44,12 +44,16 @@ DOT_FLAG = "--dot"
 DOT_EXEMPTION = "dot"
 # The owner's ruling: the verified admin seat reaches any project under the owner's home.
 ELSEWHERE_EXEMPTION = "elsewhere"
+# The owner's ruling: his Desktop is a scratch area, open to the verified admin seat though it is no project.
+DESKTOP_EXEMPTION = "desktop"
+_DESKTOP_SETTING = re.compile(r'^XDG_DESKTOP_DIR="(.*)"', re.MULTILINE)
 # The provider settings folders are the owner's by standing rule, refused to every seat.
 _PROVIDER_DIRS = (".claude", ".codex")
 _EXEMPTION_NOTES = {
     ADMIN_EXEMPTION: "across the branch fence",
     DOT_EXEMPTION: f"dot guard lifted by {DOT_FLAG}",
     ELSEWHERE_EXEMPTION: "in another project",
+    DESKTOP_EXEMPTION: "on the owner's Desktop",
 }
 SIBLING_NEXT_STEP = " — not yours to remove: mail @devpulse the path and why"
 OWN_BRANCH_NEXT_STEP = (
@@ -293,8 +297,8 @@ def check_containment(path: Path, roots: list[Path]) -> tuple[bool, str]:
 def elsewhere_project(resolved: Path) -> tuple[Path | None, str]:
     """The project *resolved* sits in, for the verified admin outside the allowed roots; ``(None, why)`` when none.
 
-    A project is the nearest folder below the owner's home holding a ``*_REGISTRY.json`` or ``.git``.
-    The project root itself, the provider settings folders and anything beyond the home are refused.
+    A project is the nearest folder below the owner's home holding a ``*_REGISTRY.json`` or ``.git``;
+    in no project, the owner's Desktop stands in for one (``owner_desktop()``). The project root itself, the provider settings folders and anything beyond the home are refused.
     """
     home = Path.home().resolve()
     if not resolved.is_relative_to(home) or resolved == home:
@@ -311,7 +315,24 @@ def elsewhere_project(resolved: Path) -> tuple[Path | None, str]:
             if folder == resolved:
                 return None, f"Refusing to delete root directory itself: {resolved}"
             return folder, ""
+    desktop = owner_desktop(home)
+    if desktop is not None and resolved.is_relative_to(desktop):
+        if resolved == desktop:
+            return None, f"Refusing to delete root directory itself: {resolved}"
+        return desktop, ""
     return None, f"Refused: {resolved} is in no project (no *_REGISTRY.json or .git above it below {home})"
+
+
+def owner_desktop(home: Path) -> Path | None:
+    """The owner's Desktop from the XDG user dirs, ``home/Desktop`` without a setting; None when it is not below *home*.
+
+    xdg-user-dirs points a disabled Desktop at the home itself, which must never open the whole home.
+    """
+    config = Path(os.environ.get("XDG_CONFIG_HOME") or home / ".config") / "user-dirs.dirs"
+    setting = _DESKTOP_SETTING.search(config.read_text(encoding="utf-8")) if config.is_file() else None
+    desktop = Path(setting.group(1).replace("$HOME", str(home), 1)) if setting else home / "Desktop"
+    desktop = desktop.resolve()
+    return desktop if desktop.is_absolute() and desktop.is_relative_to(home) and desktop != home else None
 
 
 def safe_delete(paths: list[str]) -> list[tuple[str, bool, str]]:
@@ -389,7 +410,9 @@ def _safe_delete_direct(paths: list[str], lift_dot: bool) -> list[tuple[str, boo
         allowed, reason = check_containment(resolved, roots)
         if not allowed and not any(resolved.is_relative_to(root) for root in roots) and seat.is_admin("location"):
             judged_root, reason = elsewhere_project(resolved)
-            allowed, elsewhere = judged_root is not None, ELSEWHERE_EXEMPTION
+            allowed = judged_root is not None
+            on_desktop = allowed and judged_root == owner_desktop(Path.home().resolve())
+            elsewhere = DESKTOP_EXEMPTION if on_desktop else ELSEWHERE_EXEMPTION
         if not allowed:
             results.append(_refuse(path_str, resolved, reason, _shown(reason, resolved), target=target))
             continue
