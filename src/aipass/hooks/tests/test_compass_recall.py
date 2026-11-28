@@ -1,10 +1,10 @@
 # =================== AIPass ====================
 # Name: test_compass_recall.py
-# Version: 1.7.0
+# Version: 1.7.1
 # Description: Tests for compass recall prompt handler
 # Branch: hooks
 # Created: 2026-07-16
-# Modified: 2026-11-26
+# Modified: 2026-11-28
 # =============================================
 
 """Tests for apps/handlers/prompt/compass_recall.py."""
@@ -601,7 +601,7 @@ class TestGovernanceKnobsAndWindow:
         assert _recall(tmp_path, "window", candidates, {"max_per_session": 10})["stdout"] == ""
 
         with patch("aipass.hooks.apps.handlers.lifecycle.compact._work_still_out", return_value=("window", [])):
-            pre_compact({"session_id": "window", "cwd": str(tmp_path)})
+            pre_compact({"session_id": "window", "cwd": str(tmp_path), "provider": "codex"})
         result = _recall(tmp_path, "window", candidates, {"max_per_session": 10})
 
         assert "#400:" in result["stdout"]

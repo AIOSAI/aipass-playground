@@ -1,9 +1,9 @@
 # =================== AIPass ====================
 # Name: test_cadence_regroup.py
 # Description: Cadence's regroup and counter machinery: reset, the regroup token and part queue, config, fail-loud
-# Version: 1.1.2
+# Version: 1.1.3
 # Created: 2026-10-08
-# Modified: 2026-11-26
+# Modified: 2026-11-28
 # =============================================
 
 """Tests for apps/modules/cadence.py: the regroup and counter machinery."""
@@ -709,7 +709,7 @@ class TestPostCompactDeterminism:
                 assert result is True, f"navmap should fire after reset from turn {prev_turn}"
 
     def test_compact_handler_calls_reset_with_hook_data(self, tmp_path, monkeypatch):
-        """compact resets the cadence counter and files the dirty-files answer among the live facts.
+        """A Codex compact resets the cadence counter and files the dirty-files answer among the live facts.
 
         _dirty_files and _dispatches are stood in by recorders so no real git or mail is read.
         The real cadence runs with its guard dir under tmp_path (fleet green leg 7: no
@@ -719,7 +719,7 @@ class TestPostCompactDeterminism:
         monkeypatch.setattr(cadence, "_GUARD_DIR", tmp_path)
         monkeypatch.delenv("CLAUDE_CODE_SESSION_ID", raising=False)
         (tmp_path / "aipass-cadence-test-123.json").write_text(json.dumps({"turn": 7}), encoding="utf-8")
-        hook_data = {"cwd": str(tmp_path / "fake"), "session_id": "test-123"}
+        hook_data = {"cwd": str(tmp_path / "fake"), "session_id": "test-123", "provider": "codex"}
         git_answer = "3: M a.py, M b.py, ?? c.py"
 
         with (

@@ -59,7 +59,7 @@ Handlers return a `"sound"` key in their result dict. The engine plays it at the
 
 **CONCURRENT SESSIONS:** Counter file keyed by session_id — no cross-session conflict.
 
-**COMPACTION:** PreCompact handler (`compact.py`) resets counter to -1 via `cadence.reset_counter()`. Next turn reads -1+1=0, all loaders fire.
+**COMPACTION:** `cadence.reset_counter()` sets the counter to -1 at the swap: SessionStart source `compact` (`session_start.py`) on Claude Code, whose PreCompact fires minutes early, and PreCompact (`compact.py`) on Codex and OpenCode. Next turn reads -1+1=0, all loaders fire.
 
 **FILE I/O COST:** One flock + read + conditional write of ~30 bytes per turn. Negligible vs ~3,750 tokens saved.
 

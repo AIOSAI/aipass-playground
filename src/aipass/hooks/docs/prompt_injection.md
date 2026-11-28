@@ -71,6 +71,14 @@ file is not written (token included), and `should_fire` answers False for every 
 announces on arrival, and an alert's arrival never asks cadence. A notification does not cancel queued
 post-compact re-ground parts.
 
+**The re-ground arms at the swap.** `cadence.reset_counter` sets the counter to -1, so the next prompt is turn 0,
+and arms the one-shot token the PostToolUse backstop spends; a second reset within 30 s reuses the token.
+Claude Code computes the summary ahead of time: PreCompact fires when the summary starts, near 80% of the
+window, and the context is swapped minutes later at the limit, with SessionStart source `compact`. So on
+Claude the reset runs at that SessionStart (`session_start.handle`), never at PreCompact, and nothing
+re-grounds into a context that is still whole. Codex and OpenCode reset at PreCompact (`compact.handle`), and
+their SessionStart compact leaves the counter alone. A payload with no `provider` is Claude's.
+
 **Ground once after a compaction.** When the PostToolUse backstop hands out its final part, it
 stamps `aipass-regroup-done-<session>.json`: the window and the transcript size at completion. A degraded or
 partial re-ground stamps nothing. At turn 0, `tier0`/`navmap`/`identity`/`branch` stand down once if the

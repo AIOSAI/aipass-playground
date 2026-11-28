@@ -731,7 +731,7 @@
       "file": "apps/handlers/lifecycle/compact.py",
       "standard": "fallback",
       "lines": [
-        194
+        199
       ],
       "reason": "The injection still runs when cadence cannot reset its counter; the cost is a regrounding cadence measured from before the compaction. Raising would lose the recovery block. WARNING, which @trigger escalates, names the failure."
     },
@@ -739,7 +739,7 @@
       "file": "apps/handlers/lifecycle/compact.py",
       "standard": "fallback",
       "lines": [
-        199
+        204
       ],
       "reason": "The injection still runs when the grounding receipt cannot be set pending; the cost is one compaction the receipt verb does not track. It logs at ERROR, which @trigger escalates."
     },

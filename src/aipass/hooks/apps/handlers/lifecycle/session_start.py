@@ -1,16 +1,17 @@
 # =================== AIPass ====================
 # Name: session_start.py
-# Version: 1.6.2
+# Version: 1.7.0
 # Description: Resets cadence counter on new chat / clear; injects the culture file; writes the session pointer
 # Branch: hooks
 # Layer: apps/handlers/lifecycle
 # Created: 2026-07-07
-# Modified: 2026-11-27
+# Modified: 2026-11-28
 # =============================================
 
 """SessionStart: resets the cadence counter, injects the culture file, writes the session pointer.
 
-The reset skips resume (context carries grounding) and compact (PreCompact reset; twice re-arms the regroup).
+The reset skips resume (context carries grounding). On compact it runs for Claude only: Claude Code fires
+PreCompact when it starts the summary, minutes before this swap; other CLIs reset at PreCompact.
 """
 
 import importlib
@@ -20,8 +21,6 @@ from pathlib import Path
 
 from aipass.hooks.apps.handlers.json import json_handler
 from aipass.prax import logger
-
-_SKIP_SOURCES = frozenset({"resume", "compact"})
 
 
 def handle(hook_data: dict) -> dict:
@@ -33,10 +32,11 @@ def handle(hook_data: dict) -> dict:
 
 
 def _handle(hook_data: dict) -> dict:
-    """Reset cadence counter unless this is a resume."""
+    """Reset cadence counter unless this is a resume, or a compact another CLI already reset at PreCompact."""
     source = hook_data.get("source", "")
+    claude = (hook_data.get("provider") or "claude") == "claude"
 
-    if source in _SKIP_SOURCES:
+    if source == "resume" or (source == "compact" and not claude):
         logger.info("[hooks] session_start: skipped cadence reset (source=%s)", source)
         return {"stdout": "", "exit_code": 0}
 
