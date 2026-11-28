@@ -1133,8 +1133,8 @@
       "file": "apps/modules/engine.py",
       "standard": "fallback",
       "lines": [
-        408,
-        444
+        418,
+        454
       ],
       "reason": "Sound is cosmetic: a timeout voice or hook chime that cannot play costs only the sound. The event itself is already recorded in engine.jsonl (the timeout row, or the hook's own row), and its output is delivered."
     },
@@ -1142,7 +1142,7 @@
       "file": "apps/modules/engine.py",
       "standard": "fallback",
       "lines": [
-        453
+        463
       ],
       "reason": "Not a default: a hook's exit 2 whose stdout does not parse is treated as a crash, never a block or an allow, and is logged at ERROR \"CRASHED exit=2\" with a crashed row in engine.jsonl. Fail-closed gates were already refused upstream."
     },

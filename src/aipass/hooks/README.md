@@ -124,7 +124,7 @@ Depth lives in [docs/](docs/), one file per gate or module group:
 |---|---|
 | [docs/wiring.md](docs/wiring.md) | The two-tier model, each event's wiring shape, entry names vs handler files |
 | [docs/opencode.md](docs/opencode.md) | The OpenCode plugin and how its events map to the hooks |
-| [docs/engine.md](docs/engine.md) | Dispatch, promote, gates fail closed, injectors skip, the merged output, the cwd rule |
+| [docs/engine.md](docs/engine.md) | Dispatch, promote, gates fail closed, sub-agents skip seat state, injectors skip, the merged output, the cwd rule |
 | [docs/project_config.md](docs/project_config.md) | Which config runs, when trust matters, the project template, the release notice |
 | [docs/git_gate.md](docs/git_gate.md) | Raw git and gh refused for every seat, the drone twins, protected files, the rm gate |
 | [docs/settings_gate.md](docs/settings_gate.md) | No AI changes provider settings alone: Claude asks the owner, Codex and headless are denied |

@@ -64,6 +64,16 @@ The marker holds no whitespace and no `]` (either is written `_`). A handler tha
 
 Each fail-closed gate also refuses the call it guards when it crashes internally (its own `GATE_CRASHED` text). One layer up, the bridge refuses a PreToolUse call when the engine cannot load at all (block JSON and exit 2; Codex: a deny envelope); every other event exits 0 with the reason on stderr. The refusal is sent before the break is recorded, and nothing the record does can undo it ([wiring.md](wiring.md#when-a-bridge-breaks)).
 
+## Sub-Agent Events Skip The Seat's State
+
+A Claude Code sub-agent's hook payload carries its parent's `session_id`, plus an `agent_id` and `agent_type`. Every handler that keys on the session id would act on the seat's state for it. So for a payload with a non-empty `agent_id`, the engine skips each handler in `gates.SEAT_ONLY`. It logs the skip at INFO (`skipped: seat-state handler, sub-agent event agent_id=…`) and leaves a `skipped_subagent` row in `engine.jsonl`. The set is code, not config, so a project's `hooks.json` cannot switch it off:
+
+- `post_compact_regrounding.handle` (PostToolUse, PostCompact): spends the seat's re-ground token and parts
+- `compact.handle`, `rollover.handle`, `auto_process.handle`, `pre_compact_prep.handle` (PreCompact): arms the re-ground, rolls the seat's memories and writes its snapshot
+- `session_start.handle`, `compact.handle_resume`, `session_start.handle_session_pointer` (SessionStart): resets the seat's counter and arms its re-ground, hands over the seat's work-still-out list, rewrites the resume pointer
+
+Every other handler runs for a sub-agent too. That includes every gate (`FAIL_CLOSED`, `FAIL_OPEN`), the per-edit PostToolUse checks, `culture` and `release_notice`. A test keeps `SEAT_ONLY` and the gate sets disjoint. The Codex and OpenCode bridges forward no sub-agent marker, so on those CLIs the skip never applies.
+
 ## A Blocked Seat
 
 When the engine cannot load, every PreToolUse in every session of the fleet is refused with `HOOKS BROKEN`. Each agent's tools pass through the same bridge, so an agent can still read prompts and answer, but cannot run a command or edit a file. One call is the exception, and only on Claude Code: **safe mode**.

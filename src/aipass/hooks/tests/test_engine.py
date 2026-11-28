@@ -1,11 +1,11 @@
 # =================== AIPass ====================
 # Name: test_engine.py
-# Version: 2.7.3
+# Version: 2.8.0
 # Description: Tests for hook engine dispatch logic: the dispatcher core; contracts and safeguards in two siblings
 # Branch: hooks
 # Layer: tests
 # Created: 2026-05-18
-# Modified: 2026-11-26
+# Modified: 2026-11-28
 # =============================================
 
 """Tests for apps/modules/engine.py: the dispatcher core and the hook dispatch it drives."""
@@ -27,7 +27,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 import aipass.prax as prax
-from aipass.hooks.apps.handlers.config import diagnostics
+from aipass.hooks.apps.handlers.config import diagnostics, gates
 from aipass.hooks.apps.hooks import handle_command, main, print_introspection
 from aipass.hooks.apps.modules import engine as engine_module
 from aipass.hooks.apps.modules.engine import (
@@ -375,6 +375,55 @@ class TestDispatch:
         ):
             dispatch("PreToolUse", "{}", config)
         mock_banner.assert_not_called()
+
+
+_EVENT_OF = {
+    "post_compact_regrounding": "PostToolUse",
+    "compact.handle_resume": "SessionStart",
+    "session_start": "SessionStart",
+}
+
+
+def _event_for(handler: str) -> str:
+    return next((event for part, event in _EVENT_OF.items() if part in handler), "PreCompact")
+
+
+class TestSubAgentEvents:
+    """A sub-agent's payload carries the seat's session_id plus agent_id: seat-state handlers skip it, gates do not."""
+
+    @pytest.mark.parametrize("handler", sorted(gates.SEAT_ONLY))
+    def test_a_seat_state_handler_skips_a_sub_agent_event(self, mock_logger, handler):
+        payload = json.dumps({"session_id": "seat", "agent_id": "a1", "agent_type": "Explore"})
+        with patch.object(engine_module, "_run_handler") as run:
+            assert dispatch(_event_for(handler), payload, _one(handler, _event_for(handler))) == ("", 0)
+        run.assert_not_called()
+        assert any("sub-agent event agent_id=a1" in c.args[0] % c.args[1:] for c in mock_logger.info.call_args_list)
+
+    @pytest.mark.parametrize("handler", sorted(gates.SEAT_ONLY))
+    def test_the_same_handler_runs_for_the_main_agent(self, mock_logger, handler):
+        payload = json.dumps({"session_id": "seat", "agent_id": ""})
+        with patch.object(
+            engine_module, "_run_handler", return_value={"exit_code": 0, "stdout": "", "stderr": "", "elapsed_ms": 1}
+        ) as run:
+            dispatch(_event_for(handler), payload, _one(handler, _event_for(handler)))
+        run.assert_called_once()
+        assert run.call_args.args[0] == handler
+
+    def test_a_gate_still_refuses_a_sub_agent(self, mock_logger):
+        payload = json.dumps({"session_id": "seat", "agent_id": "a1", "tool_name": "Bash"})
+        refusal = {
+            "exit_code": 2,
+            "stdout": json.dumps({"decision": "block", "reason": "no rm"}),
+            "stderr": "",
+            "elapsed_ms": 1,
+        }
+        with patch.object(engine_module, "_run_handler", return_value=refusal) as run:
+            _, code = dispatch("PreToolUse", payload, _one(_GATE))
+        assert run.call_args.args[0] == _GATE
+        assert code == 2
+
+    def test_no_gate_is_seat_only(self):
+        assert not gates.SEAT_ONLY & gates.GATE_HANDLERS
 
 
 class TestLogVolume:
