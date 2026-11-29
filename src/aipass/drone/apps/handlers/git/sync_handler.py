@@ -1,17 +1,18 @@
 # =================== AIPass ====================
 # Name: sync_handler.py
 # Description: Safe main branch synchronization
-# Version: 1.0.1
+# Version: 1.1.0
 # Created: 2026-03-17
-# Modified: 2026-10-24
+# Modified: 2026-11-29
 # =============================================
 
 """
 Branch synchronization — works on both main and dev.
 
 On main: pulls latest from origin/main.
-On dev: fast-forwards dev to origin/main (realigns after PR merge).
-         Refuses if dev has diverged — no silent rewrite.
+On dev: when origin/dev is ahead (a PR merged into dev outside drone), rebases the unpushed
+         local commits onto origin/dev first; a conflict aborts and leaves dev as it was.
+         Then fast-forwards dev to origin/main; refuses if dev has diverged — no silent rewrite.
 From other branch: checks out main first, then pulls.
 """
 
@@ -22,6 +23,9 @@ import subprocess
 from aipass.prax import logger
 from aipass.drone.apps.handlers.json import json_handler
 from aipass.drone.apps.handlers.git.lock_handler import find_repo_root
+
+# fix and smart-sync act on main only; merge-main is the door that brings origin/main into dev.
+DIVERGED_FROM_MAIN = "Dev has diverged from main — cannot fast-forward. Use 'drone @git merge-main' to merge it in."
 
 
 def stash_changes(repo_root) -> tuple[bool, str]:
@@ -167,56 +171,98 @@ def sync_main(autostash: bool = False) -> dict:
         return {"success": False, "message": msg, "stdout": ""}
 
 
+def _git(repo_root, *argv: str) -> subprocess.CompletedProcess:
+    return subprocess.run(["git", *argv], capture_output=True, text=True, cwd=str(repo_root))
+
+
+def _behind_origin_dev(repo_root) -> tuple[int, str]:
+    """Commits on origin/dev that local dev lacks; (0, "") when origin has no dev, (0, error) when unreadable."""
+    count = _git(repo_root, "rev-list", "--count", "HEAD..origin/dev")
+    if count.returncode == 0:
+        return int(count.stdout.strip() or 0), ""
+    if "unknown revision" in count.stderr:
+        logger.info("sync_dev: origin has no dev branch, nothing to realign onto")
+        return 0, ""
+    return 0, f"Cannot compare dev with origin/dev: {count.stderr.strip()}"
+
+
+def _realign_dev(repo_root, behind: int) -> dict:
+    """Replay dev's unpushed commits onto origin/dev; a failed rebase is aborted, so dev is left as it was."""
+    # --rebase-merges: an unpushed merge-main commit must stay a merge, not be flattened into dev.
+    rebase = _git(repo_root, "rebase", "--rebase-merges", "origin/dev")
+    if rebase.returncode == 0:
+        msg = f"Realigned dev onto origin/dev: {behind} commit(s) taken in, unpushed local commits replayed on top."
+        json_handler.log_operation("sync_dev_realign", {"behind": behind})
+        logger.info(msg)
+        return {"success": True, "message": msg, "stdout": rebase.stdout.strip()}
+    conflicted = _git(repo_root, "diff", "--name-only", "--diff-filter=U").stdout.split()
+    abort = _git(repo_root, "rebase", "--abort")
+    msg = (
+        f"Dev was not realigned onto origin/dev ({behind} commit(s) behind): the rebase failed"
+        + (f", conflicts in: {', '.join(conflicted)}" if conflicted else f": {rebase.stderr.strip()}")
+        + (
+            ". The rebase is aborted and dev is as it was."
+            if abort.returncode == 0
+            else f". git rebase --abort also failed, a rebase is in progress: {abort.stderr.strip()}"
+        )
+    )
+    logger.error(msg)
+    return {"success": False, "message": msg, "stdout": rebase.stdout}
+
+
 def _sync_dev(repo_root, autostash: bool = False) -> dict:
-    """Fast-forward dev to origin/main after PR merge.
+    """Realign dev onto origin/dev when it is behind, then fast-forward dev to origin/main.
 
-    ``--ff-only``, never rebase: merges to main are merge-commits, so dev stays fast-forwardable.
+    A PR merged into dev outside drone leaves origin/dev ahead; only unpushed local commits are rebased,
+    never a push, force or reset. The main step is ``--ff-only``: merges to main are merge-commits.
     """
-    stashed = False
+    fetch = _git(repo_root, "fetch", "origin", "--prune")
+    if fetch.returncode != 0:
+        return {"success": False, "message": f"Fetch failed: {fetch.stderr.strip()}", "stdout": ""}
 
-    if autostash:
+    behind, error = _behind_origin_dev(repo_root)
+    if error:
+        logger.error(error)
+        return {"success": False, "message": error, "stdout": ""}
+
+    stashed = False
+    # A rebase refuses a dirty tree, so a realign stashes with or without --autostash.
+    if autostash or behind:
         stashed, error = stash_changes(repo_root)
         if error:
             logger.error(error)
             return {"success": False, "message": error, "stdout": ""}
 
-    fetch = subprocess.run(
-        ["git", "fetch", "origin", "--prune"],
-        capture_output=True,
-        text=True,
-        cwd=str(repo_root),
-    )
-    if fetch.returncode != 0:
-        if stashed:
-            subprocess.run(["git", "stash", "pop"], capture_output=True, text=True, cwd=str(repo_root))
-        return {"success": False, "message": f"Fetch failed: {fetch.stderr.strip()}", "stdout": ""}
+    realigned = ""
+    if behind:
+        realign = _realign_dev(repo_root, behind)
+        if not realign["success"]:
+            if stashed:
+                _git(repo_root, "stash", "pop")
+            return realign
+        realigned = realign["message"] + "\n"
 
-    result = subprocess.run(
-        ["git", "merge", "--ff-only", "origin/main"],
-        capture_output=True,
-        text=True,
-        cwd=str(repo_root),
-    )
+    result = _git(repo_root, "merge", "--ff-only", "origin/main")
 
     if stashed:
-        pop = subprocess.run(["git", "stash", "pop"], capture_output=True, text=True, cwd=str(repo_root))
+        pop = _git(repo_root, "stash", "pop")
         if pop.returncode != 0:
-            msg = f"Stash pop failed — your changes are kept in stash@{{0}}: {pop.stderr.strip()}"
+            msg = f"{realigned}Stash pop failed — your changes are kept in stash@{{0}}: {pop.stderr.strip()}"
             logger.error(msg)
             return {"success": False, "message": msg, "stdout": result.stdout}
 
     if result.returncode != 0:
         raw = result.stderr.strip()
         if "fast-forward" in raw.lower():
-            msg = "Dev has diverged from main — cannot fast-forward. Use 'drone @git fix' to resolve."
+            msg = f"{realigned}{DIVERGED_FROM_MAIN}"
         else:
-            msg = f"Failed to sync dev from main: {raw}"
+            msg = f"{realigned}Failed to sync dev from main: {raw}"
         logger.error(msg)
         return {"success": False, "message": msg, "stdout": result.stdout}
 
     stdout = result.stdout.strip()
-    msg = f"Synced dev from origin/main (fast-forward): {stdout}"
-    json_handler.log_operation("sync_dev", {"result": stdout, "autostash": autostash})
+    msg = f"{realigned}Synced dev from origin/main (fast-forward): {stdout}"
+    json_handler.log_operation("sync_dev", {"result": stdout, "autostash": autostash, "realigned": behind})
     logger.info(msg)
     return {"success": True, "message": msg, "stdout": stdout}
 
