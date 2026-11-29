@@ -65,8 +65,9 @@ admin door, `pr list|view --repo <path>` reads that repo instead.
   dev or main), local changes stashed, `git pull --rebase` on the checked-out branch, the stash
   popped, then back to dev.
 - **Base dev**, a cloud session's PR: the same merge, the stash, then dev is checked out if it is
-  not already, `git pull --rebase origin dev`, the stash popped, and the repo is left on dev. main
-  is not touched.
+  not already and realigned the way `sync` does it: fetch, then the unpushed local commits rebased
+  onto origin/dev. A conflict runs `git rebase --abort`, names the conflicted paths and fails with
+  dev as it was. The stash is popped either way, and the repo is left on dev. main is not touched.
 - **Any other base**, or a base gh cannot read, is refused before the merge, exactly as printed:
   `PR #<n> was not merged: its base is <base>, and drone merges only PRs into dev or main.`
 

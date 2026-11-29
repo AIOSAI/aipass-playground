@@ -1,9 +1,9 @@
 # =================== AIPass ====================
 # Name: merge_plugin.py
 # Description: Merge a PR into dev or main and sync the branch it lands on
-# Version: 1.1.2
+# Version: 1.2.0
 # Created: 2026-03-30
-# Modified: 2026-11-26
+# Modified: 2026-11-29
 # =============================================
 
 """Merge a PR into dev or main and sync the branch it lands on.
@@ -20,7 +20,7 @@ from aipass.drone.apps.handlers.json import json_handler
 from aipass.drone.apps.handlers.git import external_pr_handler
 from aipass.drone.apps.handlers.git.lock_handler import find_repo_root
 from aipass.drone.apps.handlers.git.repo_context import is_aipass_repo
-from aipass.drone.apps.handlers.git.sync_handler import stash_changes
+from aipass.drone.apps.handlers.git.sync_handler import realign_dev, stash_changes
 
 
 PROTECTED_BRANCHES = ("dev", "main")
@@ -39,7 +39,7 @@ def _on_dev(repo_root) -> bool:
 
 
 def merge_pr(pr_number: str, caller: str) -> dict:
-    """Merge a PR and sync: a main-base PR pulls the checked-out branch, a dev-base PR pulls dev and stays on dev.
+    """Merge a PR and sync: a main-base PR pulls the checked-out branch, a dev-base PR realigns dev and stays on it.
 
     Args:
         pr_number: The PR number to merge (e.g. ``"42"``).
@@ -112,7 +112,7 @@ def merge_pr(pr_number: str, caller: str) -> dict:
             logger.error(result["message"])
             return result
 
-        # A dev-base PR (a cloud session's) lands on dev: dev is pulled onto dev, and main is left as it is.
+        # A dev-base PR (a cloud session's) lands on dev: dev is checked out to be realigned, and main is left as it is.
         if base_ref == "dev" and not _on_dev(repo_root):
             checkout = subprocess.run(["git", "checkout", "dev"], capture_output=True, text=True, cwd=str(repo_root))
             if checkout.returncode != 0:
@@ -122,21 +122,17 @@ def merge_pr(pr_number: str, caller: str) -> dict:
                 result["message"] = f"PR #{pr_number} merged, but dev could not be checked out: {reason}"
                 logger.error(result["message"])
                 return result
-        pull = subprocess.run(
-            ["git", "pull", "--rebase"] + (["origin", "dev"] if base_ref == "dev" else []),
-            capture_output=True,
-            text=True,
-            cwd=str(repo_root),
-        )
-        if pull.returncode != 0:
+        # Dev goes through sync's realign: a conflicting rebase is aborted there, never left in progress.
+        if base_ref == "dev":
+            realign = realign_dev(repo_root)
+            failed = "" if realign["success"] else f"PR #{pr_number} merged, but {realign['message']}"
+        else:
+            pull = subprocess.run(["git", "pull", "--rebase"], capture_output=True, text=True, cwd=str(repo_root))
+            failed = "" if pull.returncode == 0 else f"Pull after merge failed: {pull.stderr.strip()}"
+        if failed:
             if stashed:
-                subprocess.run(
-                    ["git", "stash", "pop"],
-                    capture_output=True,
-                    text=True,
-                    cwd=str(repo_root),
-                )
-            result["message"] = f"Pull after merge failed: {pull.stderr.strip()}"
+                subprocess.run(["git", "stash", "pop"], capture_output=True, text=True, cwd=str(repo_root))
+            result["message"] = failed
             logger.error(result["message"])
             return result
 

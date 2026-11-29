@@ -1,7 +1,7 @@
 # =================== AIPass ====================
 # Name: help_pages.py
 # Description: The @git help pages, one per verb and the whole page
-# Version: 1.15.3
+# Version: 1.15.4
 # Created: 2026-10-04
 # Modified: 2026-11-29
 # =============================================
@@ -377,8 +377,10 @@ def page(command: str | None = None) -> str:
             "git merge <PR#> [--confirm] — Merge a PR into dev or main and sync [owner]\n"
             "  Reads the PR's base from gh first. Base main: gh pr merge --merge --delete-branch,\n"
             "  then git pull --rebase and back to dev. Base dev (a cloud session's PR): the same\n"
-            "  merge, then checks out dev, git pull --rebase origin dev, and stays on dev; main is\n"
-            "  untouched. Local changes are stashed around the pull either way. Any other base,\n"
+            "  merge, then checks out dev and realigns it as sync does: fetch, rebase the unpushed\n"
+            "  commits onto origin/dev; a conflict is aborted, its paths named, dev left as it\n"
+            "  was. Stays on dev; main is untouched. Local changes are stashed around the pull or\n"
+            "  realign either way. Any other base,\n"
             "  or one gh cannot read, is refused before the merge, exactly as printed:\n"
             "  " + merge_plugin.REFUSE_BASE.format(pr="<n>", base="<base>") + "\n"
             "  Joint-decision gate: terminal sessions get a y/N prompt; headless\n"
