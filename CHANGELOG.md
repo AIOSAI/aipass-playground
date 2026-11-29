@@ -13,6 +13,8 @@ PyPI version — not the changelog header.
 
 ### Changed
 
+- **aipass: the `init update` plan line for `.claude/settings.json` is read off the real merge** (2026-11-29, @aipass, FPLAN-1261). The plan printed a fixed "merge adds AIPass permissions" for any diff; Vera-Studio's 2.8.42 update added no rule and moved `env.AIPASS_HOME` out of the tracked file. The line now names what the merge does: permission rules added, AIPass hooks removed, `AIPASS_HOME` moved to the gitignored `settings.local.json` (or removed when no real home exists to write).
+
 - **drone: `git merge` of a dev-base PR realigns dev the way `sync` does** (2026-11-29, @drone, FPLAN-1260). The step after merging a PR into dev was `git pull --rebase origin dev`, which left a rebase in progress on a conflict. It now runs `sync_handler.realign_dev`: fetch, rebase the unpushed commits onto origin/dev with `--rebase-merges`, abort on a conflict naming the paths, stash popped, dev as it was; the merge reports `PR #N merged, but` the refusal. A main-base merge keeps its plain `git pull --rebase`.
 
 ## [2026-11-29] — v2.8.42: the fleet audits at 100, drone docker test boxes, sub-agents stop acting as the seat, dev realigns after an outside merge

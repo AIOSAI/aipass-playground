@@ -56,6 +56,15 @@ follows the roster; a file without the stub's marker line (the host's map an
 older scaffold copied, or the project's own) is `kept-local`, the stub written
 beside it.
 
+`.claude/settings.json` is merged, never hash-compared: the template's
+permission rules are unioned in, AIPass hooks an older scaffold wrote are
+stripped (the provider settings carry them), and `env.AIPASS_HOME` leaves the
+tracked file because it is machine-local; the same update writes it into the
+gitignored `settings.local.json` whenever the home is real. The plan line is
+read off that diff — `merge adds N AIPass permission rule(s)`, `removes N
+AIPass hook(s)`, `moves env AIPASS_HOME to settings.local.json`, or `removes
+env AIPASS_HOME` when no home is found to write it to.
+
 A live `CLAUDE.md`, `.claude/CLAUDE.md` or `CLAUDE.local.md` beside AGENTS.md
 makes Claude Code skip AGENTS.md; the update renames it `<name>(disabled)` with
 doctor's own `instruction shadow` fix and its refusals. Hook scripts under

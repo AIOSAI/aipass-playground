@@ -1,7 +1,7 @@
 # =================== AIPass ====================
 # Name: bootstrap.py
 # Description: Init handler — bootstrap an AIPass project in any directory
-# Version: 2.8.0
+# Version: 2.9.0
 # Created: 2026-03-14
 # Modified: 2026-11-24
 # =============================================
@@ -583,6 +583,29 @@ def init_project(
     }
 
 
+def _settings_reason(existing: dict, merged: dict, home_moves: bool) -> str:
+    """The plan line for a settings.json merge, read off the real diff: never a fixed label.
+
+    *home_moves* says the same plan writes AIPASS_HOME into settings.local.json."""
+
+    def rules(data: dict) -> set:
+        """Every (kind, rule) pair under permissions."""
+        return {(key, rule) for key, items in data.get("permissions", {}).items() for rule in items}
+
+    def hook_count(data: dict) -> int:
+        """Hook entries across every event."""
+        return sum(len(entries) for entries in data.get("hooks", {}).values())
+
+    clauses = []
+    if added := len(rules(merged) - rules(existing)):
+        clauses.append(f"adds {added} AIPass permission rule(s)")
+    if (dropped := hook_count(existing) - hook_count(merged)) > 0:
+        clauses.append(f"removes {dropped} AIPass hook(s)")
+    if "AIPASS_HOME" in existing.get("env", {}):
+        clauses.append("moves env AIPASS_HOME to settings.local.json" if home_moves else "removes env AIPASS_HOME")
+    return "merge " + "; ".join(clauses) if clauses else "merge reorders entries"
+
+
 def _local_settings_reason(existing: dict, merged: dict, aipass_home: str) -> str:
     """The plan line for a settings.local.json merge: the env keys and fence entries it adds or changes.
 
@@ -755,7 +778,7 @@ def update_project(target: Path, *, apply: bool = True) -> dict:
                 ".claude/settings.json",
                 settings_path,
                 sm.ACTION_UPDATE,
-                "merge adds AIPass permissions",
+                _settings_reason(existing, merged, bool(aipass_home and not is_throwaway_path(aipass_home))),
                 merged_content,
             )
         else:
