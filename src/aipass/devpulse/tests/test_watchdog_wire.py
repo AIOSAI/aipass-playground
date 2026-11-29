@@ -1,9 +1,9 @@
 # =================== AIPass ====================
 # Name: test_watchdog_wire.py
 # Description: Tests for the watchdog wire handler (DPLAN-0317 r4 — report, filter, deliver)
-# Version: 2.5.2
+# Version: 2.6.0
 # Created: 2026-08-19
-# Modified: 2026-11-22
+# Modified: 2026-11-29
 # =============================================
 
 """Tests for apps/handlers/watchdog/wire.py: arm_wire delivering THIS seat's dispatch completions."""
@@ -325,6 +325,27 @@ def test_once_returns_after_replay(tmp_path, capsys):
 
     assert result["state"] == "completed"
     assert "MISSED" in capsys.readouterr().out
+
+
+def test_once_replay_holds_while_a_dispatch_of_mine_still_runs(tmp_path, capsys, monkeypatch):
+    """A sign-in replay is past news: with my dispatch still out, the one wake waits for that completion."""
+    root = _repo(tmp_path)
+    store = _store(tmp_path)
+    _write_feed(root, [])
+    _seed_cursor(root)
+    old = _completion("drone", "d0")
+    _write_feed(root, [old])
+    _register(monkeypatch, [_register_row("hooks", "d1", overdue=False, monitor_alive=True)])
+    _plant_inbox(root, [{"from": "@hooks", "subject": "done", "status": "new"}])
+
+    monkeypatch.setattr(wire, "_sleep", lambda _s: _write_feed(root, [old, _completion("hooks", "d1", minute=5)]))
+    result = wire.arm_wire(repo_root=root, storage_path=store, once=True, wire_poll=0, max_ticks=5)
+
+    out = capsys.readouterr().out
+    assert result["state"] == "completed"
+    assert result["replayed"] == 1 and result["delivered"] == 2
+    assert "holding for the dispatch still running" in out
+    assert "@hooks" in out
 
 
 def test_live_follow_delivers_an_appended_completion(tmp_path, capsys, monkeypatch):
