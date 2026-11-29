@@ -9,7 +9,7 @@ PyPI version — not the changelog header.
 
 ---
 
-## [Unreleased]
+## [2026-11-29] — v2.8.42: the fleet audits at 100, drone docker test boxes, sub-agents stop acting as the seat, dev realigns after an outside merge
 
 ### Changed
 
