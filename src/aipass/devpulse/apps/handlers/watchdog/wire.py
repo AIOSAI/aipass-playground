@@ -1,9 +1,9 @@
 # =================== AIPass ====================
 # Name: wire.py
 # Description: Watchdog Wire Handler — deliver MY dispatch completions into THIS session
-# Version: 2.9.2
+# Version: 2.10.0
 # Created: 2026-08-19
-# Modified: 2026-11-22
+# Modified: 2026-11-29
 # =============================================
 
 """Watchdog Wire Handler — deliver this seat's dispatch completions into THIS session."""
@@ -344,6 +344,17 @@ def _format_dead(entry: dict) -> str:
     )
 
 
+def _has_live_dispatch(root: Path, seat: str) -> bool:
+    """True when a dispatch this seat sent is still running: a sign-in replay must not spend the one wake
+    owed to it. An unreadable register answers False, so the replay wakes at once as before."""
+    try:
+        rows = _dispatches.outstanding(repo_root=root)
+    except RuntimeError as exc:
+        logger.warning("[watchdog.wire] register unreadable, a replay wakes at once: %s", exc)
+        return False
+    return any(_dispatches.is_mine(row, seat) and not _is_dead(row) for row in rows)
+
+
 def _announce_dead(root: Path, seat: str, announced: list[str]) -> int:
     """One register read; one stdout line per NEW dead dispatch of this seat's.
 
@@ -504,8 +515,10 @@ def arm_wire(
                 "if armed with run_in_background, TaskStop it and re-arm via Monitor"
             )
 
-        if once and (replayed or dead):
+        if once and (dead or (replayed and not _has_live_dispatch(root, seat))):
             return _result("completed", session=session_name, replayed=replayed, delivered=replayed, dead=dead)
+        if once and replayed:
+            _stdout_event("MISSED lines above are past news; holding for the dispatch still running")
 
         while True:
             ticks += 1

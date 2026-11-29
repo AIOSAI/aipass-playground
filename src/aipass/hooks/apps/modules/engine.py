@@ -1,11 +1,11 @@
 # =================== AIPass ====================
 # Name: engine.py
-# Version: 2.9.2
+# Version: 2.10.0
 # Description: Hook engine — unified dispatcher; gates fail closed, injectors skip on error
 # Branch: hooks
 # Layer: apps/modules
 # Created: 2026-05-18
-# Modified: 2026-11-26
+# Modified: 2026-11-28
 # =============================================
 
 """Hook engine — dispatches hook events to handlers, logs via prax + JSONL.
@@ -366,6 +366,16 @@ def dispatch(event_type: str, stdin_data: str, config: dict) -> tuple[str, int]:
                     "action": "refused_command_type",
                 }
             )
+            continue
+
+        if handler in gates.SEAT_ONLY and parsed.get("agent_id"):
+            logger.info(
+                "[hooks] %s.%s skipped: seat-state handler, sub-agent event agent_id=%s",
+                event_type,
+                hook_name,
+                parsed.get("agent_id"),
+            )
+            _log({"ts": time.time(), "event": event_type, "hook": hook_name, "action": "skipped_subagent"})
             continue
 
         hook_timeout = hook_def.get("timeout", 30)

@@ -60,7 +60,7 @@ A record carries: `timestamp`, `lane`, `outcome`, `caller`, `cwd`, `requested` (
 `path` (resolved), `reason`, `kind`, `size_bytes`, `entry_count`, `measured`. A move's record has
 outcome `moved` and one key more, `moved_to`, the path it now lives at; the admin seat's crossing
 of the sibling guard or the own-branch rule adds `exemption: "admin"`, its `--dot` lift `exemption: "dot"`, and both
-together `exemption: "admin+dot"`; a move in another project leads with `elsewhere`. A stale-mode record
+together `exemption: "admin+dot"`; a move in another project leads with `elsewhere`, one on the owner's Desktop with `desktop`. A stale-mode record
 carries two more, `mode` and `age` (as typed), and its prax line names both; a plain delete's
 record keeps exactly the twelve, byte for byte.
 
@@ -174,8 +174,16 @@ crossing a citizen's tree there adds the sibling exemption too. The record lands
 
 - **Every other rule holds:** carve-outs, a `.archive` target, a citizen's branch root, a folder
   holding a citizen, that project's root itself, the dot-name rule with `--dot`, no overwrite.
+- **The owner's Desktop is the one place in no project the admin seat reaches.** The owner keeps
+  scratch folders there. `owner_desktop()` reads `XDG_DESKTOP_DIR` from `user-dirs.dirs` in
+  `$XDG_CONFIG_HOME` (else `~/.config`), and takes `~/Desktop` when no setting names one. The
+  Desktop then stands in for the project: everything below it is judged as above, bytecode is
+  cleared for good, and the Desktop folder itself is refused like a project root. The record
+  carries `exemption: "desktop"` (`"desktop+admin"`, `"desktop+admin+dot"`), and the move's note
+  says "on the owner's Desktop". A Desktop setting that points outside the home, or at the home
+  itself (how xdg-user-dirs marks a disabled Desktop), opens nothing.
 - **Refused to every seat, the admin included:** the provider settings folders `~/.claude` and
-  `~/.codex`, a path in no project, the home itself and anything outside it.
+  `~/.codex`, any other path in no project, the home itself and anything outside it.
 - **The command is the same one:** `drone rm <absolute path>`, with `--dot` for a dot name.
 
 ---

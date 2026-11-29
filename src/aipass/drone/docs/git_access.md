@@ -144,6 +144,14 @@ commits.
 
 **Flow:** work on dev → stack changes → `dev-pr` → merge the PR → `sync` realigns dev from main.
 
+**A PR into dev merged outside drone.** Merged on github.com, it leaves origin/dev ahead of local
+dev, and `dev-pr`'s push would be rejected. `sync` on dev fetches, and when origin/dev is ahead it
+rebases the unpushed local commits onto origin/dev before its origin/main step, stashing local
+changes around it. Only unpushed commits are rebased; nothing is pushed, forced or reset. A conflict
+runs `git rebase --abort`, names the conflicted paths, leaves dev as it was and exits 1. Dev already
+even with origin/dev goes straight to the fast-forward. When that fast-forward refuses because main
+holds commits dev lacks, `merge-main` is the door that brings them in.
+
 **A PR into dev.** A cloud session opens its PR against dev from a `claude/<slug>-<id>` branch.
 `merge` reads the PR's base before acting: base dev is merged, then dev is pulled onto dev and main
 is left alone; base main is the train above; any other base is refused before the merge. The y/N or

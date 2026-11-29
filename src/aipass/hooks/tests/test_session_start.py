@@ -1,16 +1,15 @@
 # =================== AIPass ====================
 # Name: test_session_start.py
-# Version: 1.6.1
+# Version: 1.7.0
 # Description: Tests for the SessionStart handlers: cadence reset, the culture file, the session pointer
 # Branch: hooks
 # Created: 2026-07-07
-# Modified: 2026-11-27
+# Modified: 2026-11-28
 # =============================================
 
 """Tests for apps/handlers/lifecycle/session_start.py."""
 
 # The declared pass — what is NOT tested here, and what covers it instead:
-# sentry: no-test-needed(constant) — _SKIP_SOURCES' member strings, pinned by the resume/compact tests' effect
 # sentry: no-test-needed(documentation) — that handle() carries a docstring
 # sentry: no-test-needed(ruff) — that the module parses and its logger import resolves
 
@@ -249,10 +248,8 @@ class TestSessionStartHandler:
         data = json.loads(state_file.read_text(encoding="utf-8"))
         assert data["turn"] == 7
 
-    def test_compact_source_skips_reset(self, tmp_path):
-        """source=compact is skipped — PreCompact (compact.py) already reset for the
-        same boundary. A duplicate reset here re-arms the regroup token a second
-        time per compact (DPLAN-0278 over-fire mechanism)."""
+    def test_a_claude_compact_resets_and_arms_the_re_ground_at_the_swap(self, tmp_path):
+        """Claude Code fires PreCompact minutes before the swap; SessionStart compact is the swap itself."""
         state_file = _write_state(tmp_path, turn=5)
 
         with (
@@ -260,10 +257,25 @@ class TestSessionStartHandler:
             patch.dict("os.environ", {"CLAUDE_CODE_SESSION_ID": "test-session"}),
         ):
             result = handle({"source": "compact", "session_id": "test-session"})
+            armed = cadence_mod.consume_regroup_pending({"session_id": "test-session"})
 
         assert result["exit_code"] == 0
-        data = json.loads(state_file.read_text(encoding="utf-8"))
-        assert data["turn"] == 5
+        assert json.loads(state_file.read_text(encoding="utf-8"))["turn"] == -1
+        assert armed is True
+
+    @pytest.mark.parametrize("provider", ["codex", "opencode"])
+    def test_another_clis_compact_skips_reset(self, tmp_path, provider):
+        """Codex and OpenCode reset at PreCompact; a second reset here would re-arm the same boundary."""
+        state_file = _write_state(tmp_path, turn=5)
+
+        with (
+            patch(f"{CADENCE_MODULE}._GUARD_DIR", tmp_path),
+            patch.dict("os.environ", {"CLAUDE_CODE_SESSION_ID": "test-session"}),
+        ):
+            result = handle({"source": "compact", "session_id": "test-session", "provider": provider})
+
+        assert result["exit_code"] == 0
+        assert json.loads(state_file.read_text(encoding="utf-8"))["turn"] == 5
 
     def test_empty_source_resets(self, tmp_path):
         state_file = _write_state(tmp_path, turn=4)

@@ -1,9 +1,9 @@
 # =================== AIPass ====================
 # Name: test_git_module_handlers.py
 # Description: Tests for the handlers @git drives — lock, repo root, status, sync, PR, remote set, uncommit and init
-# Version: 1.3.0
+# Version: 1.4.0
 # Created: 2026-10-08
-# Modified: 2026-11-15
+# Modified: 2026-11-29
 # =============================================
 
 """Tests for the lock, status, sync, PR, remote, uncommit and init handlers that apps/modules/git_module.py drives."""
@@ -379,11 +379,12 @@ class TestSyncDev:
 
         mock_head = MagicMock(returncode=0, stdout="dev", stderr="")
         mock_fetch = MagicMock(returncode=0, stdout="", stderr="")
+        mock_count = MagicMock(returncode=0, stdout="0\n", stderr="")
         mock_merge = MagicMock(returncode=0, stdout="Updating abc..def\nFast-forward", stderr="")
 
         with patch(
             "aipass.drone.apps.handlers.git.sync_handler.subprocess.run",
-            side_effect=[mock_head, mock_fetch, mock_merge],
+            side_effect=[mock_head, mock_fetch, mock_count, mock_merge],
         ):
             result = sync_main()
 
@@ -398,11 +399,12 @@ class TestSyncDev:
 
         mock_head = MagicMock(returncode=0, stdout="dev", stderr="")
         mock_fetch = MagicMock(returncode=0, stdout="", stderr="")
+        mock_count = MagicMock(returncode=0, stdout="0\n", stderr="")
         mock_merge = MagicMock(returncode=0, stdout="Already up to date.", stderr="")
 
         with patch(
             "aipass.drone.apps.handlers.git.sync_handler.subprocess.run",
-            side_effect=[mock_head, mock_fetch, mock_merge],
+            side_effect=[mock_head, mock_fetch, mock_count, mock_merge],
         ) as mock_run:
             sync_main()
 
@@ -417,15 +419,16 @@ class TestSyncDev:
 
         mock_head = MagicMock(returncode=0, stdout="dev", stderr="")
         mock_fetch = MagicMock(returncode=0, stdout="", stderr="")
+        mock_count = MagicMock(returncode=0, stdout="0\n", stderr="")
         mock_merge = MagicMock(returncode=0, stdout="Fast-forward", stderr="")
 
         with patch(
             "aipass.drone.apps.handlers.git.sync_handler.subprocess.run",
-            side_effect=[mock_head, mock_fetch, mock_merge],
+            side_effect=[mock_head, mock_fetch, mock_count, mock_merge],
         ) as mock_run:
             sync_main()
 
-        merge_call = mock_run.call_args_list[2][0][0]
+        merge_call = mock_run.call_args_list[3][0][0]
         assert "merge" in merge_call, "should use git merge"
         assert "--ff-only" in merge_call, "should use --ff-only"
         assert "--rebase" not in str(mock_run.call_args_list), "must NOT use rebase"
@@ -438,11 +441,12 @@ class TestSyncDev:
 
         mock_head = MagicMock(returncode=0, stdout="dev", stderr="")
         mock_fetch = MagicMock(returncode=0, stdout="", stderr="")
+        mock_count = MagicMock(returncode=0, stdout="0\n", stderr="")
         mock_merge = MagicMock(returncode=1, stdout="", stderr="fatal: Not possible to fast-forward, aborting.")
 
         with patch(
             "aipass.drone.apps.handlers.git.sync_handler.subprocess.run",
-            side_effect=[mock_head, mock_fetch, mock_merge],
+            side_effect=[mock_head, mock_fetch, mock_count, mock_merge],
         ):
             result = sync_main()
 
@@ -450,7 +454,7 @@ class TestSyncDev:
         # The refusal in full, including the door it points at. Both clauses of
         # the `or` this replaces held.
         assert result["message"] == (
-            "Dev has diverged from main — cannot fast-forward. Use 'drone @git fix' to resolve."
+            "Dev has diverged from main — cannot fast-forward. Use 'drone @git merge-main' to merge it in."
         )
 
     def test_sync_dev_autostash(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -462,12 +466,13 @@ class TestSyncDev:
         mock_head = MagicMock(returncode=0, stdout="dev", stderr="")
         mock_stash = MagicMock(returncode=0, stdout="Saved working directory", stderr="")
         mock_fetch = MagicMock(returncode=0, stdout="", stderr="")
+        mock_count = MagicMock(returncode=0, stdout="0\n", stderr="")
         mock_merge = MagicMock(returncode=0, stdout="Fast-forward", stderr="")
         mock_pop = MagicMock(returncode=0, stdout="Restored", stderr="")
 
         with patch(
             "aipass.drone.apps.handlers.git.sync_handler.subprocess.run",
-            side_effect=[mock_head, mock_stash, mock_fetch, mock_merge, mock_pop],
+            side_effect=[mock_head, mock_fetch, mock_count, mock_stash, mock_merge, mock_pop],
         ) as mock_run:
             result = sync_main(autostash=True)
 
@@ -494,30 +499,36 @@ class TestSyncDev:
         assert result["success"] is False
         assert "fetch" in result["message"].lower()
 
-    @pytest.mark.parametrize("branch", ["dev", "main"])
+    @pytest.mark.parametrize(
+        ("branch", "runs"), [("dev", ["head", "fetch", "count", "stash"]), ("main", ["head", "stash"])]
+    )
     def test_failed_stash_stops_before_any_pop(
-        self, branch: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+        self, branch: str, runs: list[str], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """A stash that failed (index.lock held) stops the sync; no pop can apply an older stash."""
         (tmp_path / "AIPASS_REGISTRY.json").write_text("{}", encoding="utf-8")
         monkeypatch.chdir(tmp_path)
 
-        mock_head = MagicMock(returncode=0, stdout=branch, stderr="")
-        mock_stash = MagicMock(returncode=128, stdout="", stderr="fatal: Unable to create '.git/index.lock'")
+        answers = {
+            "head": MagicMock(returncode=0, stdout=branch, stderr=""),
+            "fetch": MagicMock(returncode=0, stdout="", stderr=""),
+            "count": MagicMock(returncode=0, stdout="0\n", stderr=""),
+            "stash": MagicMock(returncode=128, stdout="", stderr="fatal: Unable to create '.git/index.lock'"),
+        }
         with patch(
             "aipass.drone.apps.handlers.git.sync_handler.subprocess.run",
-            side_effect=[mock_head, mock_stash],
+            side_effect=[answers[r] for r in runs],
         ) as mock_run:
             result = sync_main(autostash=True)
 
         assert result["success"] is False
         assert "git stash failed" in result["message"]
-        assert len(mock_run.call_args_list) == 2
+        assert len(mock_run.call_args_list) == len(runs)
 
     @pytest.mark.parametrize(
         ("branch", "runs"),
         [
-            ("dev", ["head", "stash", "fetch", "merge", "pop"]),
+            ("dev", ["head", "fetch", "count", "stash", "merge", "pop"]),
             ("main", ["head", "stash", "fetch", "rev", "pull", "pop"]),
         ],
     )
@@ -532,6 +543,7 @@ class TestSyncDev:
             "head": MagicMock(returncode=0, stdout=branch, stderr=""),
             "stash": MagicMock(returncode=0, stdout="Saved working directory", stderr=""),
             "fetch": MagicMock(returncode=0, stdout="", stderr=""),
+            "count": MagicMock(returncode=0, stdout="0\n", stderr=""),
             "merge": MagicMock(returncode=0, stdout="Fast-forward", stderr=""),
             "rev": MagicMock(returncode=0, stdout="0\t1\n", stderr=""),
             "pull": MagicMock(returncode=0, stdout="Updated", stderr=""),
@@ -545,6 +557,99 @@ class TestSyncDev:
 
         assert result["success"] is False
         assert "stash@{0}" in result["message"]
+
+
+def _dev_after_outside_merge(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, clash: bool = False) -> Path:
+    """Local dev one unpushed commit ahead of origin/dev and one behind it (a dev-base PR merged on GitHub),
+    with notes.txt left dirty; *clash* makes the local commit add the same file origin's did."""
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(tmp_path / "gitconfig"))
+    monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
+    monkeypatch.setenv("GIT_CEILING_DIRECTORIES", str(tmp_path))
+    for name in ("GIT_AUTHOR_NAME", "GIT_COMMITTER_NAME"):
+        monkeypatch.setenv(name, "Sync Test")
+    for name in ("GIT_AUTHOR_EMAIL", "GIT_COMMITTER_EMAIL"):
+        monkeypatch.setenv(name, "sync@test.invalid")
+    bare, work, github = tmp_path / "origin.git", tmp_path / "work", tmp_path / "github"
+    _git(tmp_path, "init", "-q", "--bare", "-b", "main", str(bare))
+    work.mkdir()
+    (work / "AIPASS_REGISTRY.json").write_text("{}", encoding="utf-8")
+    (work / "notes.txt").write_text("base\n", encoding="utf-8")
+    for argv in (
+        ("init", "-q", "-b", "main"),
+        ("add", "-A"),
+        ("commit", "-q", "-m", "base"),
+        ("remote", "add", "origin", str(bare)),
+        ("push", "-q", "origin", "main"),
+        ("checkout", "-q", "-b", "dev"),
+        ("push", "-q", "origin", "dev"),
+    ):
+        _git(work, *argv)
+    _git(tmp_path, "clone", "-q", "-b", "dev", str(bare), str(github))
+    (github / "merged.txt").write_text("from the PR\n", encoding="utf-8")
+    _git(github, "add", "merged.txt")
+    _git(github, "commit", "-q", "-m", "merged on github")
+    _git(github, "push", "-q", "origin", "dev")
+    local = work / ("merged.txt" if clash else "local.txt")
+    local.write_text("local work\n", encoding="utf-8")
+    _git(work, "add", local.name)
+    _git(work, "commit", "-q", "-m", "local work")
+    (work / "notes.txt").write_text("uncommitted\n", encoding="utf-8")
+    monkeypatch.chdir(work)
+    return work
+
+
+class TestSyncDevRealign:
+    """sync on dev takes in a dev-base PR merged outside drone before its origin/main step."""
+
+    def test_a_dev_behind_origin_dev_gets_its_commits_and_keeps_the_unpushed_one_on_top(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        work = _dev_after_outside_merge(tmp_path, monkeypatch)
+        origin_dev = _git(tmp_path / "origin.git", "rev-parse", "dev").stdout
+
+        result = sync_main()
+
+        assert result["success"] is True, result["message"]
+        assert result["message"].startswith("Realigned dev onto origin/dev: 1 commit(s) taken in")
+        assert _git(work, "merge-base", "--is-ancestor", "origin/dev", "HEAD").returncode == 0
+        assert _git(work, "rev-list", "--count", "origin/dev..HEAD").stdout.strip() == "1"
+        assert _git(work, "log", "-1", "--format=%s").stdout.strip() == "local work"
+        assert _git(work, "rev-parse", "--abbrev-ref", "HEAD").stdout.strip() == "dev"
+        assert (work / "notes.txt").read_text(encoding="utf-8") == "uncommitted\n"
+        assert _git(tmp_path / "origin.git", "rev-parse", "dev").stdout == origin_dev
+
+    def test_a_conflicting_realign_aborts_and_leaves_dev_and_the_tree_as_they_were(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        work = _dev_after_outside_merge(tmp_path, monkeypatch, clash=True)
+        head = _git(work, "rev-parse", "HEAD").stdout
+
+        result = sync_main()
+
+        assert result["success"] is False
+        assert "conflicts in: merged.txt" in result["message"]
+        assert "The rebase is aborted and dev is as it was." in result["message"]
+        assert _git(work, "rev-parse", "HEAD").stdout == head
+        assert _git(work, "rev-parse", "-q", "--verify", "REBASE_HEAD").returncode != 0
+        assert (work / "notes.txt").read_text(encoding="utf-8") == "uncommitted\n"
+        assert _git(work, "stash", "list").stdout == ""
+
+    def test_a_dev_even_with_origin_dev_is_neither_rebased_nor_stashed(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        work = _dev_after_outside_merge(tmp_path, monkeypatch)
+        _git(work, "stash", "-q")
+        _git(work, "pull", "-q", "--rebase", "origin", "dev")
+        _git(work, "stash", "pop", "-q")
+        head = _git(work, "rev-parse", "HEAD").stdout
+
+        with patch("aipass.drone.apps.handlers.git.sync_handler.stash_changes", side_effect=AssertionError("stashed")):
+            result = sync_main()
+
+        assert result["success"] is True, result["message"]
+        assert result["message"].startswith("Synced dev from origin/main (fast-forward)")
+        assert _git(work, "rev-parse", "HEAD").stdout == head
+        assert (work / "notes.txt").read_text(encoding="utf-8") == "uncommitted\n"
 
 
 class TestSyncMainRef:

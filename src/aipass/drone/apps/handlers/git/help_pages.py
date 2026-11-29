@@ -1,9 +1,9 @@
 # =================== AIPass ====================
 # Name: help_pages.py
 # Description: The @git help pages, one per verb and the whole page
-# Version: 1.15.2
+# Version: 1.15.3
 # Created: 2026-10-04
-# Modified: 2026-11-26
+# Modified: 2026-11-29
 # =============================================
 
 """The @git help pages: one per verb, and the whole page.
@@ -356,9 +356,12 @@ def page(command: str | None = None) -> str:
     if command == "sync":
         return (
             "git sync [--autostash] [--main-ref] — Sync with origin/main [owner]\n"
-            "  On dev: fast-forward to origin/main (stays on dev, no checkout).\n"
+            "  On dev: when origin/dev is ahead (a PR into dev merged outside drone), first\n"
+            "  rebases the unpushed local commits onto origin/dev, stashing around it; never a\n"
+            "  push, force or reset. A conflict aborts the rebase, lists the paths, leaves dev\n"
+            "  as it was and exits 1. Then fast-forwards to origin/main (stays on dev).\n"
             "  On main: pull latest. From other branch: checkout main first.\n"
-            "  Refuses if dev has diverged — no silent rewrite.\n"
+            "  Refuses if dev has diverged from main — no silent rewrite; merge-main is the cure.\n"
             "  Options:\n"
             "    --autostash   Stash local changes before sync and restore after.\n"
             "    --main-ref    Update local main ref without checkout (from any branch).\n"
@@ -473,7 +476,7 @@ def page(command: str | None = None) -> str:
         "  prune-temp             Delete merged citizen/* temp branches\n"
         "  close-pr <number>      Close a PR\n"
         "  merge <PR#> [--confirm]  Merge a PR into dev or main (gated: y/N or --confirm; --repo: the door)\n"
-        "  sync [--autostash]     Sync with origin/main (FF on dev)\n"
+        "  sync [--autostash]     Sync with origin/main (on dev: onto origin/dev, then FF)\n"
         "  merge-main             Merge origin/main into dev, no rewrite, no push\n"
         "  smart-sync             Fetch + rebase if behind\n"
         "  unlock --force         Force-release the PR lock\n"

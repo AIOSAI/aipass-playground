@@ -1,11 +1,11 @@
 # =================== AIPass ====================
 # Name: compact.py
-# Version: 2.0.0
+# Version: 2.1.0
 # Description: PreCompact writes the summary's instructions; SessionStart compact re-injects the work still out
 # Branch: hooks
 # Layer: apps/handlers/lifecycle
 # Created: 2026-05-22
-# Modified: 2026-11-25
+# Modified: 2026-11-28
 # =============================================
 
 """Compaction: what the summary must carry, and what the first turn after it resumes.
@@ -187,12 +187,17 @@ def handle(hook_data: dict) -> dict:
 
 
 def _handle(hook_data: dict) -> dict:
-    """Reset cadence, mark the grounding receipt pending, and tell the summarizer what to carry."""
-    try:
-        cadence = importlib.import_module("aipass.hooks.apps.modules.cadence")
-        cadence.reset_counter(hook_data=hook_data, caller="compact")
-    except Exception as exc:
-        logger.warning("[hooks] compact: cadence reset failed: %s", exc)
+    """Reset cadence (not on Claude), mark the grounding receipt pending, and tell the summarizer what to carry.
+
+    Claude Code precomputes the summary: PreCompact fires minutes before the swap, so its cadence reset waits for
+    SessionStart source compact (session_start.py). Codex and OpenCode compact here and now.
+    """
+    if (hook_data.get("provider") or "claude") != "claude":
+        try:
+            cadence = importlib.import_module("aipass.hooks.apps.modules.cadence")
+            cadence.reset_counter(hook_data=hook_data, caller="compact")
+        except Exception as exc:
+            logger.warning("[hooks] compact: cadence reset failed: %s", exc)
 
     try:
         importlib.import_module("aipass.hooks.apps.modules.grounding_receipt").mark_pending(hook_data)

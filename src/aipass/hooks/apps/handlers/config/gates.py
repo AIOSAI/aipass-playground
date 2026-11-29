@@ -1,11 +1,11 @@
 # =================== AIPass ====================
 # Name: gates.py
-# Version: 1.4.0
+# Version: 1.5.0
 # Description: Which hooks are gates, and how each one fails — in code, never in config
 # Branch: hooks
 # Layer: apps/handlers/config
 # Created: 2026-09-30
-# Modified: 2026-11-17
+# Modified: 2026-11-28
 # =============================================
 
 """Gates are not injectors (DPLAN-0356 item 2).
@@ -47,6 +47,23 @@ FAIL_OPEN: dict[str, str] = {
 }
 
 GATE_HANDLERS = frozenset(FAIL_CLOSED) | frozenset(FAIL_OPEN)
+
+_LIFECYCLE = "aipass.hooks.apps.handlers.lifecycle"
+
+#: Handlers that keep the seat's own state. A Claude Code sub-agent's payload carries the parent's session_id plus
+#: an agent_id; for it the engine skips these, so a sub-agent never resets, arms, spends or snapshots the seat's.
+SEAT_ONLY = frozenset(
+    {
+        f"{_LIFECYCLE}.post_compact_regrounding.handle",
+        f"{_LIFECYCLE}.compact.handle",
+        f"{_LIFECYCLE}.compact.handle_resume",
+        f"{_LIFECYCLE}.rollover.handle",
+        f"{_LIFECYCLE}.auto_process.handle",
+        f"{_LIFECYCLE}.pre_compact_prep.handle",
+        f"{_LIFECYCLE}.session_start.handle",
+        f"{_LIFECYCLE}.session_start.handle_session_pointer",
+    }
+)
 
 BROKEN_GATE = (
     "GATE BROKEN: {gate} could not run ({why}). It guards {guards}.\n"

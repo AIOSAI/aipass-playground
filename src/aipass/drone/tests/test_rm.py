@@ -1,9 +1,9 @@
 # =================== AIPass ====================
 # Name: test_rm.py
-# Description: drone rm: containment, carve-outs, the sibling fence and the admin crossing
-# Version: 1.6.0
+# Description: drone rm: containment, carve-outs, the sibling fence, the admin crossing and the Desktop
+# Version: 1.7.0
 # Created: 2026-06-02
-# Modified: 2026-11-21
+# Modified: 2026-11-28
 # =============================================
 
 """Tests for apps/modules/rm.py and the rm_handler containment it drives."""
@@ -1020,6 +1020,117 @@ class TestTheVerifiedAdminIsNotRefusedByLocation:
 
         assert ok is False
         assert refusal in message
+        assert target.read_text(encoding="utf-8") == "stays"
+
+
+@pytest.fixture()
+def desktop(other_project, monkeypatch):
+    """The owner's Desktop, in no project, read from the XDG user dirs: placeholder folders and their bytecode."""
+    home = Path.home()
+    monkeypatch.delenv("XDG_CONFIG_HOME", raising=False)
+    (home / ".config").mkdir()
+    (home / ".config" / "user-dirs.dirs").write_text('XDG_DESKTOP_DIR="$HOME/Bureau"\n', encoding="utf-8")
+    shapes = home / "Bureau" / "shapes"
+    for relative in ("notes.md", "plain/file.txt", "tests/__pycache__/x.pyc", ".env", "work/.git/kept"):
+        (shapes / relative).parent.mkdir(parents=True, exist_ok=True)
+        (shapes / relative).write_text(relative, encoding="utf-8")
+    return home / "Bureau"
+
+
+class TestTheVerifiedAdminWorksOnTheOwnersDesktop:
+    def test_the_admin_moves_a_desktop_folder_into_the_archive_beside_it_and_the_move_names_the_desktop(
+        self, desktop, monkeypatch, tmp_path
+    ):
+        rail_answers(monkeypatch, True)
+        target = desktop / "shapes" / "plain"
+
+        ((_, ok, message),) = safe_delete([str(target)])
+
+        assert ok is True, message
+        assert "on the owner's Desktop" in message
+        assert not target.exists()
+        assert (desktop / "shapes" / ".archive" / "plain" / "file.txt").read_text(encoding="utf-8") == "plain/file.txt"
+        (record,) = rm_ledger(tmp_path)
+        assert (record["outcome"], record["exemption"]) == ("moved", "desktop+admin")
+
+    def test_the_admin_clears_desktop_bytecode_for_good(self, desktop, monkeypatch, tmp_path):
+        rail_answers(monkeypatch, True)
+        target = desktop / "shapes" / "tests" / "__pycache__"
+
+        ((_, ok, message),) = safe_delete([str(target)])
+
+        assert ok is True, message
+        assert not target.exists()
+        assert not (desktop / "shapes" / "tests" / ".archive").exists()
+        assert rm_ledger(tmp_path)[0]["outcome"] == "deleted"
+
+    @pytest.mark.parametrize(
+        ("relative", "refusal"),
+        [
+            ((), "root directory itself"),
+            (("shapes", ".env"), "dot name"),
+            (("shapes", "work", ".git", "kept"), "inside .git/"),
+        ],
+    )
+    def test_the_desktop_itself_a_dot_name_and_a_carveout_stay_refused_to_the_admin(
+        self, desktop, monkeypatch, tmp_path, relative, refusal
+    ):
+        rail_answers(monkeypatch, True)
+        target = desktop.joinpath(*relative)
+
+        ((_, ok, message),) = safe_delete([str(target)])
+
+        assert ok is False
+        assert refusal in message
+        assert target.exists()
+        assert rm_ledger(tmp_path)[0]["outcome"] == "refused"
+
+    def test_a_citizen_is_refused_on_the_desktop_by_location(self, desktop, monkeypatch, tmp_path):
+        target = desktop / "shapes" / "notes.md"
+
+        ((_, ok, message),) = safe_delete([str(target)])
+
+        assert ok is False
+        assert "outside allowed roots" in message
+        assert target.is_file()
+        assert rm_ledger(tmp_path)[0]["outcome"] == "refused"
+
+    def test_the_desktop_is_the_xdg_setting_not_a_folder_named_desktop(self, desktop, monkeypatch):
+        rail_answers(monkeypatch, True)
+        target = Path.home() / "Desktop" / "notes.md"
+        target.parent.mkdir()
+        target.write_text("stays", encoding="utf-8")
+
+        ((_, ok, message),) = safe_delete([str(target)])
+
+        assert ok is False
+        assert "in no project" in message
+        assert target.read_text(encoding="utf-8") == "stays"
+
+    def test_without_a_setting_the_desktop_is_the_desktop_folder_in_the_home(self, desktop, monkeypatch, tmp_path):
+        rail_answers(monkeypatch, True)
+        monkeypatch.setenv("XDG_CONFIG_HOME", str(Path.home() / "unset"))
+        target = Path.home() / "Desktop" / "notes.md"
+        target.parent.mkdir()
+        target.write_text("moved", encoding="utf-8")
+
+        ((_, ok, message),) = safe_delete([str(target)])
+
+        assert ok is True, message
+        assert (Path.home() / "Desktop" / ".archive" / "notes.md").is_file()
+        assert rm_ledger(tmp_path)[0]["exemption"] == "desktop+admin"
+
+    def test_a_desktop_set_to_the_home_opens_nothing(self, desktop, monkeypatch):
+        """xdg-user-dirs points a disabled Desktop at the home itself."""
+        rail_answers(monkeypatch, True)
+        (Path.home() / ".config" / "user-dirs.dirs").write_text('XDG_DESKTOP_DIR="$HOME/"\n', encoding="utf-8")
+        target = Path.home() / "loose.txt"
+        target.write_text("stays", encoding="utf-8")
+
+        ((_, ok, message),) = safe_delete([str(target)])
+
+        assert ok is False
+        assert "in no project" in message
         assert target.read_text(encoding="utf-8") == "stays"
 
 

@@ -1,10 +1,10 @@
 # =================== AIPass ====================
 # Name: test_compact.py
-# Version: 2.0.1
+# Version: 2.1.0
 # Description: Tests for the compaction handlers: summary instructions (PreCompact), resume list (SessionStart)
 # Branch: hooks
 # Created: 2026-05-22
-# Modified: 2026-11-26
+# Modified: 2026-11-28
 # =============================================
 
 """Tests for apps/handlers/lifecycle/compact.py."""
@@ -20,6 +20,7 @@ import pytest
 
 from aipass.hooks.apps.handlers.lifecycle import compact
 from aipass.hooks.apps.handlers.lifecycle.compact import handle, handle_resume
+from aipass.hooks.apps.handlers.lifecycle.session_start import handle as session_start
 from aipass.hooks.apps.modules import cadence, context_window
 
 
@@ -72,6 +73,28 @@ def _run(handler, seat, transcript, plans=(), dispatches=(), **extra):
         patch("aipass.ai_mail.outstanding_dispatches", return_value=list(dispatches)),
     ):
         return handler({"cwd": str(seat), "transcript_path": str(transcript), **extra})
+
+
+class TestReGroundArming:
+    """The post-compact re-ground arms where the context is swapped, never into a context that is still whole."""
+
+    def test_a_claude_precompact_arms_nothing_until_the_swap(self, tmp_path):
+        seat, transcript = _branch(tmp_path, git=False)
+        _run(handle, seat, transcript, session_id="test-compact-session")
+
+        assert cadence.consume_regroup_pending({"session_id": "test-compact-session"}) is False
+        session_start({"source": "compact", "session_id": "test-compact-session"})
+        assert cadence.consume_regroup_pending({"session_id": "test-compact-session"}) is True
+        assert cadence.consume_regroup_pending({"session_id": "test-compact-session"}) is False
+
+    @pytest.mark.parametrize("provider", ["codex", "opencode"])
+    def test_another_clis_precompact_arms_once(self, tmp_path, provider):
+        seat, transcript = _branch(tmp_path, git=False)
+        _run(handle, seat, transcript, session_id="test-compact-session", provider=provider)
+        session_start({"source": "compact", "session_id": "test-compact-session", "provider": provider})
+
+        assert cadence.consume_regroup_pending({"session_id": "test-compact-session"}) is True
+        assert cadence.consume_regroup_pending({"session_id": "test-compact-session"}) is False
 
 
 class TestCompactHandler:

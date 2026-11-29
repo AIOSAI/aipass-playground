@@ -1,9 +1,9 @@
 # =================== AIPass ====================
 # Name: rm.py
 # Description: Module orchestrator for contained safe-delete: in-tree targets move to .archive
-# Version: 1.8.0
+# Version: 1.8.1
 # Created: 2026-06-02
-# Modified: 2026-11-21
+# Modified: 2026-11-28
 # =============================================
 
 """Module orchestrator for contained safe-delete.
@@ -175,8 +175,10 @@ def print_help() -> None:
     console.print("  • Outside the allowed roots, the verified admin seat reaches any project under")
     console.print("    the owner's home (the nearest folder holding a *_REGISTRY.json or .git): the")
     console.print("    target moves into the .archive beside it and every rule here still holds,")
-    console.print("    judged against that project. Refused to every seat: the provider settings")
-    console.print("    folders ~/.claude and ~/.codex, a path in no project, anything outside home")
+    console.print("    judged against that project. The owner's Desktop (XDG_DESKTOP_DIR, else")
+    console.print("    ~/Desktop) counts as one for that seat alone; the Desktop itself stays.")
+    console.print("    Refused to every seat: the provider settings folders ~/.claude and ~/.codex,")
+    console.print("    any other path in no project, anything outside home")
     console.print("  • A dot name is a settings, identity or system file: a target whose OWN name")
     console.print("    starts with a dot, file or folder, is refused. Citizens: always (mail")
     console.print("    @devpulse the path and why). The verified admin seat moves it with --dot,")
