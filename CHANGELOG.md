@@ -9,7 +9,7 @@ PyPI version — not the changelog header.
 
 ---
 
-## [Unreleased]
+## [2026-12-01] — v0.1.0: the package becomes aipass-playground and starts at 0.1.0; the dev master plan gets a check; two git and install fixes
 
 ### Changed
 
