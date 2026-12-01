@@ -3,7 +3,7 @@
 # Description: drone docker: the base Dockerfile, the argv per verb and option, names, refusals, exit 2
 # Version: 1.1.0
 # Created: 2026-11-24
-# Modified: 2026-11-25
+# Modified: 2026-12-01
 # =============================================
 
 """Tests for apps/modules/docker.py and the docker_handler it drives."""
@@ -16,6 +16,7 @@ import json
 import os
 import subprocess
 import sys
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
@@ -50,7 +51,7 @@ class FakeDocker:
         self.volume_rm: tuple[int, str, str] | None = None
         self.images: list[str] = []
         self.ref = "ubuntu:26.04"
-        self.on_build = None
+        self.on_build: Callable[[], None] | None = None
         self.build_rc = 0
 
     def __call__(self, argv, *args, **kwargs):
@@ -754,6 +755,10 @@ class TestAipassCheckout:
         assert not docker_handler.is_aipass_checkout(tmp_path)
         (tmp_path / "pyproject.toml").write_text('[project]\nname = "aipass"\nversion = "2"\n', encoding="utf-8")
         assert docker_handler.is_aipass_checkout(tmp_path)
+        (tmp_path / "pyproject.toml").write_text('[project]\nname = "aipass-playground"\n', encoding="utf-8")
+        assert docker_handler.is_aipass_checkout(tmp_path)
+        (tmp_path / "pyproject.toml").write_text('[project]\nname = "aipass-core"\n', encoding="utf-8")
+        assert not docker_handler.is_aipass_checkout(tmp_path)
 
 
 class TestListBaseImages:
