@@ -1,7 +1,7 @@
 # =================== AIPass ====================
 # Name: sync_handler.py
 # Description: Safe main branch synchronization
-# Version: 1.1.0
+# Version: 1.2.0
 # Created: 2026-03-17
 # Modified: 2026-11-29
 # =============================================
@@ -208,6 +208,25 @@ def _realign_dev(repo_root, behind: int) -> dict:
     )
     logger.error(msg)
     return {"success": False, "message": msg, "stdout": rebase.stdout}
+
+
+def realign_dev(repo_root) -> dict:
+    """Fetch, then rebase dev's unpushed commits onto origin/dev when it is ahead; merge's dev-base step.
+
+    The caller is on dev with a clean tree; a conflict is aborted by ``_realign_dev`` and dev is left as it was.
+    """
+    fetch = _git(repo_root, "fetch", "origin", "--prune")
+    if fetch.returncode != 0:
+        msg = f"Fetch failed: {fetch.stderr.strip()}"
+        logger.error(msg)
+        return {"success": False, "message": msg, "stdout": ""}
+    behind, error = _behind_origin_dev(repo_root)
+    if error:
+        logger.error(error)
+        return {"success": False, "message": error, "stdout": ""}
+    if not behind:
+        return {"success": True, "message": "Dev is even with origin/dev.", "stdout": ""}
+    return _realign_dev(repo_root, behind)
 
 
 def _sync_dev(repo_root, autostash: bool = False) -> dict:

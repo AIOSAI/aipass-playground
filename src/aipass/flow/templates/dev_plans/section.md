@@ -4,35 +4,36 @@ Tag: {tag}
 
 > Dev section plan: one topic of a larger design.
 
-**Master:** DPLAN-____ (fill in on creation; the master lists this plan under Sections)
+**Master:** DPLAN-____ (fill in at creation; the master's check fails until you do)
 
 ---
 
 ## What is a dev section plan?
 
-One chapter of a design whose table of contents is a dev master plan (`drone @flow create . "Subject" master dplan`). Everything about the topic is here or one step away.
+One topic of a design whose master is named above. The master's first block holds the method; for this plan:
 
-- **Now** is the current, clear state: what is ruled, the shape so far, what is open. It should read in a minute. A ruling, a changed lean or a report's main finding goes into Now in the same turn as its log line: the log is the record, Now is what the next reader opens.
-- **Phases** keep the history, newest first. The newest phase is the running record: dated notes as the talk happens (the owner's words, what was measured, what was tried). A log line is short: what happened and which file holds the detail. Findings live in the report, not in the line. When the shape changes, rewrite Now and start a new phase; the old one stays below. Early phases are messy on purpose: many ideas, some dropped. Later phases are closer to what gets built. Nothing is deleted.
-- **Files** lists every file that belongs to this topic, one line each saying what it holds: research reports, briefs, boards, mock folders, the part of an older plan it grew from. List a file the moment it is made, and a report the turn it is read, before its findings are used.
-- **Two topics in one section:** once the second has its own drawing or its own reports, give it a section plan of its own and one row in the master. Leave its dated record here and point at it from the new plan.
-- **When this plan gets long** (about 300 lines): move the older phases into a file beside the research (`docs.local/{plan_number}_phases.md`), list it under Files, keep Now and the newest phase here.
-- **Tell the master:** a new phase, a ruling or a closed question is also one line there, in the same turn. A drawing, board or mock folder of this topic has a row in the master's Living views table; when you change the view, change its "current as of" cell.
+- **Now** is the topic as it stands, read in a minute. Its first line, `As of MM-DD HH:MM`, is the newest log line Now is true for. Before you stop, read the log lines newer than it, fix Now and move the stamp.
+- **Rulings and the owner's questions** live in the master, not here. The log keeps the record, `- MM-DD HH:MM -- RULED: the ruling -- "his words"`, with the same stamp as the master's line. Open holds only work that is not his. Each line of Shape so far says whose it is: his lean, his idea, my pick, my read, a measure.
+- **Phases** keep the history, newest phase first and newest line first, each line `- MM-DD HH:MM -- what happened -- the file with the detail`, short: findings live in that file. A count names the command that made it. When the shape changes, rewrite Now, start a new phase and change its number in the master's row. Nothing is deleted. Past about 300 lines, move the older phases into `docs.local/<this plan>_phases.md` and list it under Files.
+- **Files** names every file of this topic by a path that resolves, the turn it is made or read; the files of one run may share a folder and one row. A page is named by title and link; its version and date live in the master's Living views.
 
-**Finished = closed**: `drone @flow close {plan_number}`. The master keeps the row with what this section concluded.
+**Finished = closed.** When the topic is settled, whoever settled it closes this plan, no permission asked: `drone @flow close {plan_number}`. The master keeps the row, with what this section concluded. Closing loses nothing: the registry keeps its row, @memory keeps the text, `drone @flow restore {plan_number}` reopens it. When several open plans orbit one question, any agent may close the lot and open ONE new plan for the live remainder, pointing back to the closed IDs.
 
 ---
 
 ## Now
+As of MM-DD HH:MM
 
 ### Ruled
+<!-- In the master's Ruled: the lines that end with this plan's number. -->
 
 ### Shape so far
 
 ### Open
+<!-- Work that is not the owner's: for me, a test, a measure. His questions are in the master's Open. -->
 
 ## Phases
-<!-- newest first: ### Phase N -- from date to date -- then the text, or a pointer to the file that holds it -->
+<!-- Newest first: ### Phase N -- from MM-DD to MM-DD, then lines: - MM-DD HH:MM -- what happened -- file -->
 
 ## Files
 
@@ -41,4 +42,5 @@ One chapter of a design whose table of contents is a dev master plan (`drone @fl
 
 ---
 *Created: {today}*
-*Updated: {today}*
+
+*Spoken summary: written only when the user asks for one, in plain sentences with no markup.*

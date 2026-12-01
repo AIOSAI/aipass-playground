@@ -153,9 +153,10 @@ even with origin/dev goes straight to the fast-forward. When that fast-forward r
 holds commits dev lacks, `merge-main` is the door that brings them in.
 
 **A PR into dev.** A cloud session opens its PR against dev from a `claude/<slug>-<id>` branch.
-`merge` reads the PR's base before acting: base dev is merged, then dev is pulled onto dev and main
-is left alone; base main is the train above; any other base is refused before the merge. The y/N or
-`--confirm` gate is the same for both. See [pull_requests.md](pull_requests.md).
+`merge` reads the PR's base before acting: base dev is merged, then dev is realigned onto
+origin/dev the way `sync` does it (a conflict is aborted, its paths named, dev left as it was) and
+main is left alone; base main is the train above; any other base is refused before the merge. The
+y/N or `--confirm` gate is the same for both. See [pull_requests.md](pull_requests.md).
 
 **`pr` vs `dev-pr`:** `pr` works from any branch — on main it auto-creates a temp branch from the
 description slug (`main:<slug>`), on other branches it pushes directly. It does not use `-u`, so

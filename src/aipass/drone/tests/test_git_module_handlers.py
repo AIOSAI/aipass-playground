@@ -1,7 +1,7 @@
 # =================== AIPass ====================
 # Name: test_git_module_handlers.py
 # Description: Tests for the handlers @git drives — lock, repo root, status, sync, PR, remote set, uncommit and init
-# Version: 1.4.0
+# Version: 1.4.1
 # Created: 2026-10-08
 # Modified: 2026-11-29
 # =============================================
@@ -34,7 +34,7 @@ from aipass.drone.apps.handlers.git import init_handler, remote_handler, repo_do
 from aipass.drone.apps.modules import RepoRootError
 from aipass.drone.apps.modules.git_module import handle_command
 
-from .conftest import make_owner_project
+from .conftest import dev_after_outside_merge, make_owner_project
 
 
 # ===========================================================================
@@ -559,52 +559,13 @@ class TestSyncDev:
         assert "stash@{0}" in result["message"]
 
 
-def _dev_after_outside_merge(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, clash: bool = False) -> Path:
-    """Local dev one unpushed commit ahead of origin/dev and one behind it (a dev-base PR merged on GitHub),
-    with notes.txt left dirty; *clash* makes the local commit add the same file origin's did."""
-    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(tmp_path / "gitconfig"))
-    monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
-    monkeypatch.setenv("GIT_CEILING_DIRECTORIES", str(tmp_path))
-    for name in ("GIT_AUTHOR_NAME", "GIT_COMMITTER_NAME"):
-        monkeypatch.setenv(name, "Sync Test")
-    for name in ("GIT_AUTHOR_EMAIL", "GIT_COMMITTER_EMAIL"):
-        monkeypatch.setenv(name, "sync@test.invalid")
-    bare, work, github = tmp_path / "origin.git", tmp_path / "work", tmp_path / "github"
-    _git(tmp_path, "init", "-q", "--bare", "-b", "main", str(bare))
-    work.mkdir()
-    (work / "AIPASS_REGISTRY.json").write_text("{}", encoding="utf-8")
-    (work / "notes.txt").write_text("base\n", encoding="utf-8")
-    for argv in (
-        ("init", "-q", "-b", "main"),
-        ("add", "-A"),
-        ("commit", "-q", "-m", "base"),
-        ("remote", "add", "origin", str(bare)),
-        ("push", "-q", "origin", "main"),
-        ("checkout", "-q", "-b", "dev"),
-        ("push", "-q", "origin", "dev"),
-    ):
-        _git(work, *argv)
-    _git(tmp_path, "clone", "-q", "-b", "dev", str(bare), str(github))
-    (github / "merged.txt").write_text("from the PR\n", encoding="utf-8")
-    _git(github, "add", "merged.txt")
-    _git(github, "commit", "-q", "-m", "merged on github")
-    _git(github, "push", "-q", "origin", "dev")
-    local = work / ("merged.txt" if clash else "local.txt")
-    local.write_text("local work\n", encoding="utf-8")
-    _git(work, "add", local.name)
-    _git(work, "commit", "-q", "-m", "local work")
-    (work / "notes.txt").write_text("uncommitted\n", encoding="utf-8")
-    monkeypatch.chdir(work)
-    return work
-
-
 class TestSyncDevRealign:
     """sync on dev takes in a dev-base PR merged outside drone before its origin/main step."""
 
     def test_a_dev_behind_origin_dev_gets_its_commits_and_keeps_the_unpushed_one_on_top(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        work = _dev_after_outside_merge(tmp_path, monkeypatch)
+        work = dev_after_outside_merge(tmp_path, monkeypatch)
         origin_dev = _git(tmp_path / "origin.git", "rev-parse", "dev").stdout
 
         result = sync_main()
@@ -621,7 +582,7 @@ class TestSyncDevRealign:
     def test_a_conflicting_realign_aborts_and_leaves_dev_and_the_tree_as_they_were(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        work = _dev_after_outside_merge(tmp_path, monkeypatch, clash=True)
+        work = dev_after_outside_merge(tmp_path, monkeypatch, clash=True)
         head = _git(work, "rev-parse", "HEAD").stdout
 
         result = sync_main()
@@ -637,7 +598,7 @@ class TestSyncDevRealign:
     def test_a_dev_even_with_origin_dev_is_neither_rebased_nor_stashed(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        work = _dev_after_outside_merge(tmp_path, monkeypatch)
+        work = dev_after_outside_merge(tmp_path, monkeypatch)
         _git(work, "stash", "-q")
         _git(work, "pull", "-q", "--rebase", "origin", "dev")
         _git(work, "stash", "pop", "-q")

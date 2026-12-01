@@ -1,9 +1,9 @@
 # =================== AIPass ====================
 # Name: test_bootstrap_update.py
 # Description: Tests for update_project: the plan, stamp-only, the retrofit, seeds and cleanup
-# Version: 1.8.0
+# Version: 1.9.0
 # Created: 2026-10-08
-# Modified: 2026-11-24
+# Modified: 2026-11-29
 # =============================================
 
 """Tests for apps/handlers/init/bootstrap.py: update_project and the plans it reads."""
@@ -816,6 +816,36 @@ def test_update_without_a_terminal_leaves_a_dangling_venv_link_and_says_action_n
     assert (target / ".venv").readlink() == old
     assert not [f for f in result["updated_files"] if f.startswith(".venv")]
     assert [n for n in result["notes"] if n.startswith("ACTION NEEDED:") and "ln -sfn" in n]
+
+
+def _settings_plan_reason(tmp_path, monkeypatch, existing: dict, home_is_real: bool) -> str:
+    host, target = _make_nested_project(tmp_path)
+    monkeypatch.setattr(bootstrap, "is_throwaway_path", lambda home: not home_is_real or home != str(host))
+    monkeypatch.setattr(bootstrap, "_detect_aipass_home", lambda: str(host))
+    claude_dir = target / ".claude"
+    claude_dir.mkdir()
+    (claude_dir / "settings.json").write_text(json.dumps(existing), encoding="utf-8")
+    result = update_project(target, apply=False)
+    return next(e for e in result["files"] if e["path"] == ".claude/settings.json")["reason"]
+
+
+_TEMPLATE_DENY = ["Bash(git push --force*)", "Bash(git reset --hard*)", "EnterPlanMode"]
+
+
+def test_the_settings_plan_names_the_home_move_not_permissions_it_never_adds(tmp_path, monkeypatch):
+    """Vera-Studio 2.8.42: the plan read 'merge adds AIPass permissions'; the apply only moved env AIPASS_HOME."""
+    existing = {"permissions": {"deny": _TEMPLATE_DENY}, "env": {"AIPASS_HOME": "/old/home"}}
+    reason = _settings_plan_reason(tmp_path, monkeypatch, existing, home_is_real=True)
+    assert reason == "merge moves env AIPASS_HOME to settings.local.json"
+
+
+def test_the_settings_plan_counts_added_rules_stripped_hooks_and_a_home_with_nowhere_to_go(tmp_path, monkeypatch):
+    existing = {
+        "hooks": {"Stop": [{"hooks": [{"type": "command", "command": "cat aipass_global_prompt.md"}]}]},
+        "env": {"AIPASS_HOME": "/old/home"},
+    }
+    reason = _settings_plan_reason(tmp_path, monkeypatch, existing, home_is_real=False)
+    assert reason == "merge adds 3 AIPass permission rule(s); removes 1 AIPass hook(s); removes env AIPASS_HOME"
 
 
 def test_update_drops_a_settings_hooks_and_env_left_empty_by_the_strip(tmp_path):

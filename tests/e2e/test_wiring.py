@@ -52,10 +52,10 @@ def _run(cmd: list[str], **kwargs) -> subprocess.CompletedProcess:
 
 
 def test_t0_wheel_built(wheel: Path) -> None:
-    """The wheel built and is named for aipass."""
+    """The wheel built and is named for aipass-playground (a wheel file spells the dash as an underscore)."""
     assert wheel.exists()
     assert wheel.suffix == ".whl"
-    assert wheel.name.startswith("aipass-")
+    assert wheel.name.startswith("aipass_playground-")
 
 
 def test_t0_venv_has_pip(clean_venv: CleanVenv) -> None:

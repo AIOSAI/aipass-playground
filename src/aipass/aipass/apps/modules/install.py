@@ -3,7 +3,7 @@
 # Description: aipass install — one-command PyPI bootstrap (clone + setup + doctor + report)
 # Version: 1.9.0
 # Created: 2026-07-05
-# Modified: 2026-11-26
+# Modified: 2026-12-01
 # =============================================
 
 """
@@ -505,7 +505,7 @@ def install_report_path(home: Path) -> Path:
 
 def _aipass_version() -> str:
     try:
-        return importlib.metadata.version("aipass")
+        return importlib.metadata.version("aipass-playground")
     except importlib.metadata.PackageNotFoundError:
         return "unknown"
 

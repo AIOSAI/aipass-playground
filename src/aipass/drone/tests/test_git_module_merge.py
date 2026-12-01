@@ -1,9 +1,9 @@
 # =================== AIPass ====================
 # Name: test_git_module_merge.py
 # Description: Tests for the merge, dev-pr and branches lanes — protected-branch merge, return to dev, external repos
-# Version: 1.3.2
+# Version: 1.4.0
 # Created: 2026-10-08
-# Modified: 2026-11-26
+# Modified: 2026-11-29
 # =============================================
 
 """Tests for apps/plugins/devpulse_ops/merge_plugin.py and the merge, dev-pr, pr and branches handlers it pairs with."""
@@ -30,7 +30,7 @@ from aipass.drone.apps.modules.git_module import handle_command
 from aipass.drone.apps.handlers.git import pr_read_handler
 from aipass.drone.apps.plugins.devpulse_ops.merge_plugin import REFS_JQ, REFUSE_BASE, merge_pr
 
-from .conftest import GITHUB_SLUG, github_stand_in, make_owner_project
+from .conftest import GITHUB_SLUG, dev_after_outside_merge, github_stand_in, make_owner_project
 
 
 # ===========================================================================
@@ -220,13 +220,14 @@ class TestMergeBranchesOnThePrBase:
         (tmp_path / "AIPASS_REGISTRY.json").write_text("{}", encoding="utf-8")
         monkeypatch.chdir(tmp_path)
 
-    def test_a_dev_base_pr_checks_out_dev_then_pulls_origin_dev_and_never_touches_main(self) -> None:
+    def test_a_dev_base_pr_checks_out_dev_then_realigns_onto_origin_dev_and_never_touches_main(self) -> None:
         result, calls = _merge_calls("dev", current_branch="main")
 
         assert result["success"] is True
-        pulls = [c for c in calls if c[1:2] == ["pull"]]
-        assert pulls == [["git", "pull", "--rebase", "origin", "dev"]]
-        assert calls.index(["git", "checkout", "dev"]) < calls.index(pulls[0])
+        assert [c for c in calls if c[1:2] == ["pull"]] == []
+        count = ["git", "rev-list", "--count", "HEAD..origin/dev"]
+        assert calls.index(["git", "checkout", "dev"]) < calls.index(["git", "fetch", "origin", "--prune"])
+        assert calls.index(["git", "fetch", "origin", "--prune"]) < calls.index(count)
         assert not [c for c in calls if "main" in c[1:]]
 
     def test_a_main_base_pr_pulls_the_checked_out_branch_then_returns_to_dev(self) -> None:
@@ -244,6 +245,50 @@ class TestMergeBranchesOnThePrBase:
         assert result["success"] is False
         assert result["message"] == REFUSE_BASE.format(pr="830", base=named)
         assert [c for c in calls if c[:3] == ["gh", "pr", "merge"] or c[1:2] in (["pull"], ["stash"])] == []
+
+
+class TestMergeDevBaseRealign:
+    """A dev-base merge takes origin/dev in through sync's realign; a conflict is aborted, never left in progress."""
+
+    _GH = {
+        "pr view 830 --json baseRefName,headRefName --jq " + REFS_JQ: "dev claude/cloud-x\n",
+        "pr merge 830 --merge --delete-branch": "",
+        "pr view 830 --json title --jq .title": "docs: cloud probe\n",
+    }
+
+    def _merge(self) -> dict:
+        with patch(f"{_MERGE_MOD}.subprocess.run", side_effect=github_stand_in(self._GH, [])):
+            return merge_pr("830", "devpulse")
+
+    def test_the_merged_commit_comes_in_under_the_unpushed_one_and_local_changes_return(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, merge_bus: MagicMock
+    ) -> None:
+        work = dev_after_outside_merge(tmp_path, monkeypatch)
+
+        result = self._merge()
+
+        assert result["success"] is True, result["message"]
+        assert _git(work, "rev-list", "--count", "origin/dev..HEAD") == "1"
+        assert _git(work, "rev-list", "--count", "HEAD..origin/dev") == "0"
+        assert _git(work, "log", "-1", "--format=%s") == "local work"
+        assert (work / "notes.txt").read_text(encoding="utf-8") == "uncommitted\n"
+
+    def test_a_conflicting_realign_is_aborted_and_dev_and_the_tree_are_as_they_were(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, merge_bus: MagicMock
+    ) -> None:
+        work = dev_after_outside_merge(tmp_path, monkeypatch, clash=True)
+        head = _git(work, "rev-parse", "HEAD")
+
+        result = self._merge()
+
+        assert result["success"] is False
+        assert result["message"].startswith("PR #830 merged, but Dev was not realigned onto origin/dev")
+        assert "conflicts in: merged.txt" in result["message"]
+        assert _git(work, "rev-parse", "HEAD") == head
+        assert _REAL_RUN(["git", "rev-parse", "-q", "--verify", "REBASE_HEAD"], cwd=str(work)).returncode != 0
+        assert (work / "notes.txt").read_text(encoding="utf-8") == "uncommitted\n"
+        assert _git(work, "stash", "list") == ""
+        merge_bus.fire.assert_not_called()
 
 
 _PR_LIST = f"pr list --repo {GITHUB_SLUG} --state {{state}} --limit {pr_read_handler.LIST_LIMIT} --json {pr_read_handler.LIST_FIELDS}"

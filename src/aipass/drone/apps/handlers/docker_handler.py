@@ -3,7 +3,7 @@
 # Description: drone docker: the base Dockerfile, the docker argv per verb, names, the box ledger
 # Version: 1.2.0
 # Created: 2026-11-24
-# Modified: 2026-11-25
+# Modified: 2026-12-01
 # =============================================
 
 """The pieces behind ``drone docker``: docs/docker.md.
@@ -271,8 +271,9 @@ def is_aipass_checkout(root: Path) -> bool:
     except OSError as exc:
         logger.info("docker: %s has no readable pyproject.toml: %s", root, exc)
         return False
-    # tomllib is 3.11+ and the floor is 3.10: read the one key, name = "aipass", inside the [project] table.
-    return bool(re.search(r"""^\[project\][^\[]*?^name\s*=\s*["']aipass["']\s*$""", text, re.MULTILINE))
+    # tomllib is 3.11+ and the floor is 3.10: read the one key inside the [project] table.
+    # Both names: a checkout from before the package became aipass-playground still says aipass.
+    return bool(re.search(r"""^\[project\][^\[]*?^name\s*=\s*["']aipass(?:-playground)?["']\s*$""", text, re.MULTILINE))
 
 
 def clone_url(verb: str, repo_root: Path) -> str:

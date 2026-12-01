@@ -3,7 +3,7 @@
 # Description: Host API Server Handler — FastAPI app factory, auth dependency
 # Version: 1.2.2
 # Created: 2026-08-14
-# Modified: 2026-11-17
+# Modified: 2026-12-01
 # =============================================
 # pyright: reportMissingImports=false, reportInvalidTypeForm=false, reportOptionalCall=false
 # pyright: reportArgumentType=false
@@ -92,7 +92,7 @@ except ImportError as e:
 
     MULTIPART_AVAILABLE = False
 
-MULTIPART_HINT = "pip install 'aipass[host]' — the upload route needs python-multipart to read a form body"
+MULTIPART_HINT = "pip install 'aipass-playground[host]' — the upload route needs python-multipart to read a form body"
 
 INSTALL_HINT = "pip install -e '.[host]'  (or: pip install fastapi uvicorn)"
 

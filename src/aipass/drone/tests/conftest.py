@@ -1,9 +1,9 @@
 # =================== AIPass ====================
 # Name: conftest.py
 # Description: Shared fixtures for the drone suite
-# Version: 1.4.0
+# Version: 1.5.0
 # Created: 2026-03-05
-# Modified: 2026-11-16
+# Modified: 2026-11-29
 # =============================================
 
 """Shared pytest fixtures for drone tests."""
@@ -236,6 +236,49 @@ def mock_infrastructure(tmp_path, monkeypatch) -> Path:
 
 _REAL_RUN = subprocess.run
 GITHUB_SLUG = "AIOSAI/AIPass"
+
+
+def _real_git(cwd: Path, *argv: str) -> subprocess.CompletedProcess:
+    return _REAL_RUN(["git", *argv], cwd=cwd, capture_output=True, text=True, encoding="utf-8")
+
+
+def dev_after_outside_merge(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, clash: bool = False) -> Path:
+    """Local dev one unpushed commit ahead of origin/dev and one behind it (a dev-base PR merged on GitHub),
+    with notes.txt left dirty; *clash* makes the local commit add the same file origin's did."""
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(tmp_path / "gitconfig"))
+    monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
+    monkeypatch.setenv("GIT_CEILING_DIRECTORIES", str(tmp_path))
+    for name in ("GIT_AUTHOR_NAME", "GIT_COMMITTER_NAME"):
+        monkeypatch.setenv(name, "Sync Test")
+    for name in ("GIT_AUTHOR_EMAIL", "GIT_COMMITTER_EMAIL"):
+        monkeypatch.setenv(name, "sync@test.invalid")
+    bare, work, github = tmp_path / "origin.git", tmp_path / "work", tmp_path / "github"
+    _real_git(tmp_path, "init", "-q", "--bare", "-b", "main", str(bare))
+    work.mkdir()
+    (work / "AIPASS_REGISTRY.json").write_text("{}", encoding="utf-8")
+    (work / "notes.txt").write_text("base\n", encoding="utf-8")
+    for argv in (
+        ("init", "-q", "-b", "main"),
+        ("add", "-A"),
+        ("commit", "-q", "-m", "base"),
+        ("remote", "add", "origin", str(bare)),
+        ("push", "-q", "origin", "main"),
+        ("checkout", "-q", "-b", "dev"),
+        ("push", "-q", "origin", "dev"),
+    ):
+        _real_git(work, *argv)
+    _real_git(tmp_path, "clone", "-q", "-b", "dev", str(bare), str(github))
+    (github / "merged.txt").write_text("from the PR\n", encoding="utf-8")
+    _real_git(github, "add", "merged.txt")
+    _real_git(github, "commit", "-q", "-m", "merged on github")
+    _real_git(github, "push", "-q", "origin", "dev")
+    local = work / ("merged.txt" if clash else "local.txt")
+    local.write_text("local work\n", encoding="utf-8")
+    _real_git(work, "add", local.name)
+    _real_git(work, "commit", "-q", "-m", "local work")
+    (work / "notes.txt").write_text("uncommitted\n", encoding="utf-8")
+    monkeypatch.chdir(work)
+    return work
 
 
 def github_stand_in(answers: dict[str, object], calls: list[tuple[list[str], str | None]]):

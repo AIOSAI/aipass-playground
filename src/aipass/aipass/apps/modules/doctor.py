@@ -3,7 +3,7 @@
 # Description: System health aggregation — aipass doctor command
 # Version: 1.20.0
 # Created: 2026-04-16
-# Modified: 2026-11-26
+# Modified: 2026-12-01
 # =============================================
 
 """aipass doctor — system health aggregation."""
@@ -166,7 +166,7 @@ def _claude_pin_row(claude: dict) -> list[CheckResult]:
     if not pinned or pinned == running:
         return []
     try:
-        aipass_version = importlib.metadata.version("aipass")
+        aipass_version = importlib.metadata.version("aipass-playground")
     except importlib.metadata.PackageNotFoundError as exc:
         logger.info("[doctor] aipass package metadata not found: %s", exc)
         aipass_version = "unknown"
