@@ -32,14 +32,14 @@ head commit, so a push to an open PR shows as a new sha under the same head) and
 
 gh has no head-prefix or body filter, so both are applied to the newest 100 PRs gh returns
 (`LIST_LIMIT`). Asking for 200 or more with bodies and checks makes GitHub's GraphQL answer 502 on
-AIOSAI/AIPass. No match prints `No open pull requests match on github.com/<owner>/<name>.`
+AIOSAI/aipass-playground. No match prints `No open pull requests match on github.com/<owner>/<name>.`
 
 ## `pr view <#>` — one PR and its body
 
 ```
 #830 docs(devpulse): cloud probe, DPLAN-0492
 claude/cloud-probe-dplan-0492-5vbbkw -> dev · OPEN · mergeable MERGEABLE · ci success
-head 985950d5b9558266ea99964b5543a80aaeba16da · https://github.com/AIOSAI/AIPass/pull/830
+head 985950d5b9558266ea99964b5543a80aaeba16da · https://github.com/AIOSAI/aipass-playground/pull/830
 
 <the body: the agent's report>
 ```

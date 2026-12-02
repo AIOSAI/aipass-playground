@@ -256,7 +256,7 @@ door verbs.
 `drone @git release list [--repo OWNER/NAME] [--since TAG] [--limit N] [--json]` is global tier, like
 `run list` and `log`, so project citizens read it too: a release watcher reads AIPass's release
 tags and notes through it. `--repo` is GitHub's OWNER/NAME, never a path, so `release` sits beside the gh
-passthroughs where the external-repo door does not take the flag; it defaults to AIOSAI/AIPass.
+passthroughs where the external-repo door does not take the flag; it defaults to AIOSAI/aipass-playground.
 Rows come newest first, tag, `published_at` and name, with the notes indented under each; `--json`
 gives one document with the raw rows. Drafts are skipped. `--since TAG` stops before that tag, and
 the pages are read on past `--limit` until it is seen, so a mistyped tag is refused rather than

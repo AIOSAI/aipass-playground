@@ -3,7 +3,7 @@
 # Description: Tests for the gh passthrough verbs, release edit, restore and the external-repo door (--repo)
 # Version: 1.9.3
 # Created: 2026-10-08
-# Modified: 2026-11-22
+# Modified: 2026-12-02
 # =============================================
 
 """Tests for apps/handlers/git/repo_door.py, the gh verbs and release edit of apps/modules/git_module.py."""
@@ -1370,16 +1370,21 @@ class TestChoresThroughTheDoor:
         assert calls == []
 
     def test_release_list_keeps_repo_as_githubs_owner_name(self, aipass_github: Path) -> None:
-        """Mutant: every release --repo sent to the door — release list --repo AIOSAI/AIPass is refused as a path."""
+        """Mutant: every release --repo sent to the door — release list --repo AIOSAI/aipass-playground is refused
+        as a path."""
         calls: list = []
         answers = {
-            "api repos/AIOSAI/AIPass": {"private": False},
-            "api repos/AIOSAI/AIPass/releases?per_page=100&page=1": [],
+            "api repos/AIOSAI/aipass-playground": {"private": False},
+            "api repos/AIOSAI/aipass-playground/releases?per_page=100&page=1": [],
         }
 
-        result = _chore("release", ["list", "--repo", "AIOSAI/AIPass"], answers, calls)
+        result = _chore("release", ["list", "--repo", "AIOSAI/aipass-playground"], answers, calls)
 
-        assert result == {"stdout": "No published releases of github.com/AIOSAI/AIPass.", "stderr": "", "exit_code": 0}
+        assert result == {
+            "stdout": "No published releases of github.com/AIOSAI/aipass-playground.",
+            "stderr": "",
+            "exit_code": 0,
+        }
 
 
 # ===========================================================================

@@ -20,7 +20,7 @@ from aipass.devpulse.apps.handlers.json import json_handler
 MODULE_NAME = "release_notify"
 
 CHANGELOG_FILENAME = "CHANGELOG.md"
-RELEASE_URL = "https://github.com/AIOSAI/AIPass/releases/tag/v{version}"
+RELEASE_URL = "https://github.com/AIOSAI/aipass-playground/releases/tag/v{version}"
 
 HEADLINE_LINES = 8
 

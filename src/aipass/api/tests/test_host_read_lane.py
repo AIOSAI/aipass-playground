@@ -3,7 +3,7 @@
 # Description: Tests for the host API read lane — file reads, the whole diff, and the read lane's /v1 routes
 # Version: 1.1.5
 # Created: 2026-08-14
-# Modified: 2026-11-02
+# Modified: 2026-12-02
 # =============================================
 
 """Tests for the file and diff reads in apps/handlers/host/reads.py and git_reads.py, and their /v1 routes."""
@@ -574,7 +574,7 @@ class TestReadLaneRoutes:
 
         body = response.json()
         assert response.status_code == 200
-        assert body["web"] == "https://github.com/AIOSAI/AIPass"
+        assert body["web"] == "https://github.com/AIOSAI/aipass-playground"
         assert body["remote"] == "origin"
         assert body["redacted"] is False
 

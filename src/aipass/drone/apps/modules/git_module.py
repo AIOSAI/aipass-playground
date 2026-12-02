@@ -1359,8 +1359,8 @@ def _gh_verb_help(command: str) -> str:
         "  watch <id> polls every 60 s (or -i), 45 min cap, exits 1 if the run fails\n"
         "  list | view | watch --repo <path> reads another repo's runs (admin seat)\n"
         if command == "run"
-        else "  create | comment --repo AIOSAI/AIPass --body 'text' [any seat]: signed with\n"
-        "  your seat and project; --body-file, --editor and --web refuse there\n"
+        else "  create | comment --repo AIOSAI/aipass-playground --body 'text' [any seat]:\n"
+        "  signed with your seat and project; --body-file, --editor, --web refuse there\n"
         if command == "issue"
         else ""
     )

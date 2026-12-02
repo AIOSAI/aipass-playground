@@ -3,7 +3,7 @@
 # Description: Tests for the CI red lane module - poll, reply, verdict, status - and the handlers it drives
 # Version: 1.1.2
 # Created: 2026-10-23
-# Modified: 2026-11-16
+# Modified: 2026-12-02
 # =============================================
 
 """Tests for apps/modules/ci.py and the handlers/ci/ handlers it drives."""
@@ -134,7 +134,7 @@ class TestPoll:
         [mail] = ci_lane.mails
         assert mail["to_branch"] == "@hooks" and mail["auto_execute"] is True
         assert "hooks: 99%" in mail["message"] and "You have no git" in mail["message"]
-        assert "https://github.com/AIOSAI/AIPass/actions/runs/900" in mail["message"]
+        assert "https://github.com/AIOSAI/aipass-playground/actions/runs/900" in mail["message"]
         assert ci_lane.wakes[0][0] == "@hooks" and ci_lane.wakes[0][1]["sender"] == "@trigger"
         assert ci_lane.ledger()["cures"]["900@hooks"]["state"] == "dispatched"
         assert [f["extra"]["state"] for f in ci_lane.feed] == ["red", "dispatched"]

@@ -3,7 +3,7 @@
 # Description: Tests for devpulse.py CLI routing, introspection, and resilience
 # Version: 1.0.1
 # Created: 2026-05-15
-# Modified: 2026-11-25
+# Modified: 2026-12-02
 # =============================================
 
 """Tests for apps/devpulse.py and the routing of apps/modules/release_notify.py."""
@@ -234,5 +234,5 @@ class TestReleaseNotifyRouting:
         out = capsys.readouterr().out
         assert "@vera" in out
         assert "citizen_class is builder, not manager" in out
-        assert "https://github.com/AIOSAI/AIPass/releases/tag/v2.8.4" in out
+        assert "https://github.com/AIOSAI/aipass-playground/releases/tag/v2.8.4" in out
         assert "`" not in out

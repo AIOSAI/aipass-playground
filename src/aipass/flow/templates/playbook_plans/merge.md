@@ -111,8 +111,8 @@ The PR gate (verified against `.github/workflows/`, Linux only since 2026-11-08)
 - [ ] Required checks in the classic branch protection on `main` (`settings/branches`, not the ruleset): **lint**, **dependency-scan**, **CodeQL**. Branch protection names checks by JOB id, not workflow name; a required check whose job no longer runs parks the PR as "Expected/waiting" forever.
 - [ ] **Hash-pinned CI deps:** tool installs are pinned from `.github/requirements/*.txt` locks. A new security advisory against a pinned dep (esp. pip-audit's 29-package tree) can red `security.yml` with zero code change on our side. Fix = dependabot lock bump (grouped weekly, label `ci`) or regen via the `pip-compile` command in each `.in` file header — never a code revert.
 - [ ] If "all green but can't merge": it's usually post-push mergeability **lag**. Confirm ground truth via the public API (no gh, no gate):
-      - `curl -s https://api.github.com/repos/AIOSAI/AIPass/commits/<sha>/check-runs` → all check-runs success (incl. app checks: codecov, CodeQL)
-      - `curl -s https://api.github.com/repos/AIOSAI/AIPass/pulls/<n>` → `mergeable_state: clean`
+      - `curl -s https://api.github.com/repos/AIOSAI/aipass-playground/commits/<sha>/check-runs` → all check-runs success (incl. app checks: codecov, CodeQL)
+      - `curl -s https://api.github.com/repos/AIOSAI/aipass-playground/pulls/<n>` → `mergeable_state: clean`
 
 ## 5. Merge to main
 

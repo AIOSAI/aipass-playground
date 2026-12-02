@@ -26,7 +26,7 @@ from aipass.drone.apps.handlers.git.gh_chores import ChoreRefusal
 from aipass.drone.apps.handlers.json import json_handler
 from aipass.drone.apps.handlers.json_flags import strip_json_flag, wants_json
 
-DEFAULT_REPO = "AIOSAI/AIPass"
+DEFAULT_REPO = "AIOSAI/aipass-playground"
 DEFAULT_LIMIT = 30
 # The gh passthroughs' budget: one API page answers in a second or two.
 GH_TIMEOUT = 60

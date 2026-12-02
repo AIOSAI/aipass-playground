@@ -3,7 +3,7 @@
 # Description: Shared template content generators for project scaffolding
 # Version: 1.6.3
 # Created: 2026-04-22
-# Modified: 2026-11-21
+# Modified: 2026-12-02
 # =============================================
 
 """
@@ -79,7 +79,7 @@ def readme_md(name: str) -> str:
         "| `drone @ai_mail inbox` | Check agent mailbox |\n"
         "| `drone systems` | List infrastructure |\n"
         "\n"
-        f"*Initialized with [AIPass](https://github.com/AIOSAI/AIPass) on "
+        f"*Initialized with [AIPass](https://github.com/AIOSAI/aipass-playground) on "
         f"{{date}}*\n"
     )
 
@@ -348,7 +348,8 @@ def aipass_gitignore() -> str:
 
 
 def updateignore() -> str:
-    """Generate the root .updateignore: its header only. What AIPass never rewrites lives in code; rows are the owner's."""
+    """Generate the root .updateignore: its header only. What AIPass never rewrites lives in code; rows are the
+    owner's."""
     return (
         "# Owner-protected: aipass init update and drone @spawn update never write, back up or retire a match.\n"
         "# One fnmatch pattern per line, relative to the project root (src/<pkg>/*/docs.local/ reaches every\n"
@@ -490,7 +491,8 @@ def _handoff_shape(src: str, dst: str, trigger: str, memories: bool = True) -> s
     tail = " The next model has your memories; the handoff carries what memories do not: the live thread."
     return (
         "   ```\n"
-        f"   Hi. You are <branch>, the same citizen, continuing a chat that just moved from {src} to {dst} on the user's "
+        f"   Hi. You are <branch>, the same citizen, continuing a chat that just moved from {src} to {dst} "
+        "on the user's "
         f"{trigger}. Run your startup protocol first (memories one file per call, dashboard refresh, inbox), then read "
         "this handoff and pick up the Resuming line. Say in one line that you are here and what you are on; no recap.\n"
         "\n"

@@ -4,7 +4,7 @@ AIPass Playground is stable and built by a solo developer working with an AI tea
 
 ## Before You Start
 
-Open an issue first. Use the [issue templates](https://github.com/AIOSAI/AIPass/issues/new/choose) for bug reports or general feedback. This lets us discuss scope and approach before you write code.
+Open an issue first. Use the [issue templates](https://github.com/AIOSAI/aipass-playground/issues/new/choose) for bug reports or general feedback. This lets us discuss scope and approach before you write code.
 
 ## Pull Requests
 
@@ -24,4 +24,4 @@ Changes under `src/aipass/spawn/templates/` also need the template registry rege
 
 ## Questions?
 
-Open a [feedback issue](https://github.com/AIOSAI/AIPass/issues/new?template=feedback.yml) or start a discussion in an existing thread.
+Open a [feedback issue](https://github.com/AIOSAI/aipass-playground/issues/new?template=feedback.yml) or start a discussion in an existing thread.

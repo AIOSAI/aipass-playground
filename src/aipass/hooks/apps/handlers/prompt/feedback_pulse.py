@@ -25,7 +25,7 @@ from aipass.hooks.apps.handlers.json import json_handler
 
 _STATE_DIR = Path(tempfile.gettempdir())
 _PERIOD = 10
-_FEEDBACK_URL = "https://github.com/AIOSAI/AIPass/issues"
+_FEEDBACK_URL = "https://github.com/AIOSAI/aipass-playground/issues"
 _FEEDBACK_LINE = f"How are we doing? Your feedback is hugely appreciated → {_FEEDBACK_URL}"
 
 

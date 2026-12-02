@@ -9,6 +9,12 @@ PyPI version — not the changelog header.
 
 ---
 
+## [Unreleased]
+
+### Changed
+
+- **Every address of the repository says `AIOSAI/aipass-playground`** (2026-12-02). The repository was renamed on 2026-12-01; the old address forwards only until another repository takes it. Changed in the code that builds addresses (`aipass install` clones the new one; drone's default repository for releases, issues and pull-request reads; the release notice; the feedback link; the link written into every new project), in `pyproject.toml`, the README and the other public files, drone's docs, the merge playbook, and the tests that pin them. A fresh clone now lands in a folder named `aipass-playground`, so the quick-start lines say `cd aipass-playground`. Two lines of `drone @git issue --help` were rewrapped to stay within 80 columns.
+
 ## [2026-12-01] — v0.1.0: the package becomes aipass-playground and starts at 0.1.0; the dev master plan gets a check; two git and install fixes
 
 ### Changed

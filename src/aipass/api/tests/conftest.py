@@ -3,7 +3,7 @@
 # Description: Shared pytest fixtures for api tests
 # Version: 2.6.0
 # Created: 2026-03-05
-# Modified: 2026-11-17
+# Modified: 2026-12-02
 # Category: api/tests
 #
 # CHANGELOG (Max 5 entries):
@@ -275,7 +275,7 @@ def remote_repo(tmp_path: Path):
         completed.returncode = returncode
         runner.return_value = completed
 
-    serve(remote_document("https://github.com/AIOSAI/AIPass.git"))
+    serve(remote_document("https://github.com/AIOSAI/aipass-playground.git"))
 
     with (
         patch(PATCH_READS_DRONE, fake_drone),
@@ -382,7 +382,8 @@ def engine_log(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 @pytest.fixture(autouse=True)
 def notice_feed(tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch) -> Path:
-    """The notification feed agent feeds take notices from, moved to a temp dir and empty: the live one is the fleet's."""
+    """The notification feed agent feeds take notices from, moved to a temp dir and empty: the live one is the
+    fleet's."""
     # Its own dir, not tmp_path: a test that counts the files it wrote there must not find this one.
     path = tmp_path_factory.mktemp("notice_feed") / "agent_notifications.jsonl"
     path.write_text("", encoding="utf-8")

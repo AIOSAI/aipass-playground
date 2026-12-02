@@ -3,7 +3,7 @@
 # Description: Tests for the merge, dev-pr and branches lanes — protected-branch merge, return to dev, external repos
 # Version: 1.4.0
 # Created: 2026-10-08
-# Modified: 2026-11-29
+# Modified: 2026-12-02
 # =============================================
 
 """Tests for apps/plugins/devpulse_ops/merge_plugin.py and the merge, dev-pr, pr and branches handlers it pairs with."""
@@ -17,7 +17,7 @@ import json
 import os
 import subprocess
 from pathlib import Path
-from typing import Any, Iterator
+from typing import Any, Iterator, Mapping
 from unittest.mock import patch, MagicMock
 
 import pytest
@@ -250,7 +250,7 @@ class TestMergeBranchesOnThePrBase:
 class TestMergeDevBaseRealign:
     """A dev-base merge takes origin/dev in through sync's realign; a conflict is aborted, never left in progress."""
 
-    _GH = {
+    _GH: dict[str, object] = {
         "pr view 830 --json baseRefName,headRefName --jq " + REFS_JQ: "dev claude/cloud-x\n",
         "pr merge 830 --merge --delete-branch": "",
         "pr view 830 --json title --jq .title": "docs: cloud probe\n",
@@ -291,7 +291,10 @@ class TestMergeDevBaseRealign:
         merge_bus.fire.assert_not_called()
 
 
-_PR_LIST = f"pr list --repo {GITHUB_SLUG} --state {{state}} --limit {pr_read_handler.LIST_LIMIT} --json {pr_read_handler.LIST_FIELDS}"
+_PR_LIST = (
+    f"pr list --repo {GITHUB_SLUG} --state {{state}} "
+    f"--limit {pr_read_handler.LIST_LIMIT} --json {pr_read_handler.LIST_FIELDS}"
+)
 _CLOUD = {
     "number": 830,
     "headRefName": "claude/cloud-probe-x",
@@ -300,7 +303,7 @@ _CLOUD = {
     "title": "docs: cloud probe",
     "createdAt": "2026-11-26T23:38:19Z",
     "headRefOid": "9f1c2ab0",
-    "url": "https://github.com/AIOSAI/AIPass/pull/830",
+    "url": "https://github.com/AIOSAI/aipass-playground/pull/830",
     "body": "02cfce6b: one-word docstring change",
     "statusCheckRollup": [{"conclusion": "SUCCESS"}, {"state": "SUCCESS"}],
 }
@@ -322,10 +325,10 @@ _QUIET = {**_CLOUD, "number": 833, "headRefName": "claude/quiet", "body": "nothi
 _ALL = [_CLOUD, _TRAIN, _CITIZEN, _QUIET]
 
 
-def _pr(args: list[str], answers: dict[str, object], calls: list | None = None) -> dict:
+def _pr(args: list[str], answers: Mapping[str, object], calls: list | None = None) -> dict:
     with patch(
         "aipass.drone.apps.modules.git_module.subprocess.run",
-        side_effect=github_stand_in(answers, [] if calls is None else calls),
+        side_effect=github_stand_in(dict(answers), [] if calls is None else calls),
     ):
         return handle_command("pr", args)
 
@@ -368,7 +371,7 @@ class TestPrListAndView:
 
         [row] = json.loads(_pr(["list", "--json"], {_PR_LIST.format(state="open"): [pushed]})["stdout"])
 
-        assert (row["head_sha"], row["url"]) == ("77aa01de", "https://github.com/AIOSAI/AIPass/pull/830")
+        assert (row["head_sha"], row["url"]) == ("77aa01de", "https://github.com/AIOSAI/aipass-playground/pull/830")
 
     def test_each_row_carries_the_ci_conclusion_of_its_head_commit(self, builder_seat: Path) -> None:
         result = _pr(["list"], {_PR_LIST.format(state="open"): _ALL})
@@ -390,7 +393,7 @@ class TestPrListAndView:
         assert result["stdout"] == (
             "#830 docs: cloud probe\n"
             "claude/cloud-probe-x -> dev · OPEN · mergeable MERGEABLE · ci success\n"
-            "head 9f1c2ab0 · https://github.com/AIOSAI/AIPass/pull/830\n\n"
+            "head 9f1c2ab0 · https://github.com/AIOSAI/aipass-playground/pull/830\n\n"
             "02cfce6b: one-word docstring change"
         )
         assert _pr(["view"], answers)["stderr"] == pr_read_handler.REFUSE_VIEW

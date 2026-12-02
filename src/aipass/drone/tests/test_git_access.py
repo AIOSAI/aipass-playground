@@ -3,7 +3,7 @@
 # Description: Tests for tier-based git access — the tiers, the owner gate and its log severity
 # Version: 1.8.1
 # Created: 2026-05-12
-# Modified: 2026-11-26
+# Modified: 2026-12-02
 # =============================================
 
 """Tests for apps/plugins/devpulse_ops/auth.py: the git tiers and how owner tier is earned per repo."""
@@ -795,17 +795,17 @@ def _citizen_of_vera_studio(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> 
 
 
 class TestIssuesFromAnySeat:
-    """create and comment reach AIOSAI/AIPass from any citizen, signed; the other writes stay owner-only."""
+    """create and comment reach AIOSAI/aipass-playground from any citizen, signed; the other writes stay owner-only."""
 
     def test_an_upstream_issue_from_any_seat_is_filed_with_its_seat_and_project_in_the_body(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """Mutant: the signature skipped — the issue arrives with no word of where it came from."""
         _citizen_of_vera_studio(tmp_path, monkeypatch)
-        args = ["create", "--repo", "AIOSAI/AIPass", "--title", "T", "--body", "the defect"]
+        args = ["create", "--repo", "AIOSAI/aipass-playground", "--title", "T", "--body", "the defect"]
         with patch("aipass.drone.apps.modules.git_module.subprocess.run") as run:
             run.return_value.returncode = 0
-            run.return_value.stdout = "https://github.com/AIOSAI/AIPass/issues/1"
+            run.return_value.stdout = "https://github.com/AIOSAI/aipass-playground/issues/1"
             run.return_value.stderr = ""
             result = handle_command("issue", args)
 
@@ -824,7 +824,7 @@ class TestIssuesFromAnySeat:
             run.return_value.returncode = 0
             run.return_value.stdout = ""
             run.return_value.stderr = ""
-            handle_command("issue", ["comment", "808", "-R", "aiosai/aipass"])
+            handle_command("issue", ["comment", "808", "-R", "aiosai/aipass-playground"])
 
         argv = run.call_args.args[0]
         assert argv[-2:] == ["--body", "Filed through drone @git by @scout, project Vera-Studio."]
@@ -832,9 +832,9 @@ class TestIssuesFromAnySeat:
     @pytest.mark.parametrize(
         "args",
         [
-            ["close", "808", "--repo", "AIOSAI/AIPass"],
-            ["edit", "808", "--repo", "AIOSAI/AIPass"],
-            ["delete", "808", "--repo", "AIOSAI/AIPass"],
+            ["close", "808", "--repo", "AIOSAI/aipass-playground"],
+            ["edit", "808", "--repo", "AIOSAI/aipass-playground"],
+            ["delete", "808", "--repo", "AIOSAI/aipass-playground"],
             ["create", "--repo", "someone/else", "--title", "T", "--body", "b"],
             ["create", "--title", "T", "--body", "b"],
         ],
@@ -857,7 +857,9 @@ class TestIssuesFromAnySeat:
     ) -> None:
         _citizen_of_vera_studio(tmp_path, monkeypatch)
         with patch("aipass.drone.apps.modules.git_module.subprocess.run") as run:
-            result = handle_command("issue", ["create", "--repo", "AIOSAI/AIPass", "--title", "T", flag, "x.md"])
+            result = handle_command(
+                "issue", ["create", "--repo", "AIOSAI/aipass-playground", "--title", "T", flag, "x.md"]
+            )
 
         assert result["exit_code"] == 1
         assert "give the text with --body" in result["stderr"]

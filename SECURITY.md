@@ -15,7 +15,7 @@ If you discover a security vulnerability in AIPass Playground, please report it 
 
 Instead, use one of these methods:
 
-1. **GitHub Security Advisories** (preferred): [Report a vulnerability](https://github.com/AIOSAI/AIPass/security/advisories/new)
+1. **GitHub Security Advisories** (preferred): [Report a vulnerability](https://github.com/AIOSAI/aipass-playground/security/advisories/new)
 2. **Email**: aipass.system@gmail.com
 
 ### What to include

@@ -5,7 +5,7 @@
 # Branch: hooks
 # Layer: tests
 # Created: 2026-07-18
-# Modified: 2026-11-26
+# Modified: 2026-12-02
 # =============================================
 
 """Tests for apps/handlers/prompt/feedback_pulse.py and apps/modules/feedback.py."""
@@ -73,7 +73,7 @@ class TestFeedbackPulseHandler:
                 result = self._handler()({"session_id": "test-fire"})
 
         assert "feedback" in result["stdout"].lower()
-        assert "https://github.com/AIOSAI/AIPass/issues" in result["stdout"]
+        assert "https://github.com/AIOSAI/aipass-playground/issues" in result["stdout"]
 
     def test_fires_on_turn_20(self, tmp_path):
         result = {"stdout": "", "exit_code": 0}
@@ -249,7 +249,7 @@ class TestFeedbackPulseToggle:
 
     def test_aipass_dir_no_sentinel_is_enabled(self, tmp_path):
         (tmp_path / ".aipass").mkdir()
-        assert "https://github.com/AIOSAI/AIPass/issues" in self._fired_turn(tmp_path, tmp_path)
+        assert "https://github.com/AIOSAI/aipass-playground/issues" in self._fired_turn(tmp_path, tmp_path)
 
     def test_sentinel_exists_is_disabled(self, tmp_path):
         aipass_dir = tmp_path / ".aipass"

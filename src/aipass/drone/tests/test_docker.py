@@ -3,7 +3,7 @@
 # Description: drone docker: the base Dockerfile, the argv per verb and option, names, refusals, exit 2
 # Version: 1.1.0
 # Created: 2026-11-24
-# Modified: 2026-12-01
+# Modified: 2026-12-02
 # =============================================
 
 """Tests for apps/modules/docker.py and the docker_handler it drives."""
@@ -25,7 +25,7 @@ from aipass.drone.apps import drone as drone_app
 from aipass.drone.apps.handlers import docker_handler
 from aipass.drone.apps.modules import docker
 
-ORIGIN = "git@github.com:AIOSAI/AIPass.git"
+ORIGIN = "git@github.com:AIOSAI/aipass-playground.git"
 # The box user's home, as the Dockerfile makes it.
 BOX = Path(os.sep, "home", "aipass").as_posix()
 
@@ -316,7 +316,7 @@ class TestRunArgv:
         argv = fake.runs()[0]
         assert "-v" not in argv
         lines = script_of(fake.execs()[0]).splitlines()
-        clone = lines.index(f"git clone -q --branch {verb} https://github.com/AIOSAI/AIPass ~/AIPass-src")
+        clone = lines.index(f"git clone -q --branch {verb} https://github.com/AIOSAI/aipass-playground ~/AIPass-src")
         assert lines.index(PIP_INSTALL) > clone
         assert "echo '  aipass install --source ~/AIPass-src'" in lines
         assert argv[argv.index("--name") + 1] == f"aipass-{verb}-1"
