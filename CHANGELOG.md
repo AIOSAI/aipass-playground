@@ -9,6 +9,22 @@ PyPI version — not the changelog header.
 
 ---
 
+## [Unreleased]
+
+### Added
+
+- **drone docker: a kept box fit for long work** (2026-12-03). `--mount-rw <path>` binds a host directory writable at `/mnt/<basename>`, refused for credential paths and for the AIPass tree; `--home` puts `/home/aipass` on the volume `aipass-home-<name>`, which survives `rm` and a remake (`rm --home <name>` clears it); `exec <name> -- <cmd>` runs one command in a kept box. `exec` and `shell` leave a box as they found it.
+
+### Changed
+
+- **drone docker: the box user has the host user's ids** (2026-12-03). The base image removes the base's own user at that id (`ubuntu` on an ubuntu base) and creates `aipass` with the user id and group id of whoever runs `drone docker`, so files written under a writable mount belong to that user on the host. A box made with `--login` hands the sign-in directories to the box user first.
+
+### Fixed
+
+- **git door: `fetch`, `sync` and `merge-upstream` work in a repository with no commit yet** (2026-12-03). A branch made by `init --repo` has no HEAD, and the range `origin/main..HEAD` failed; `sync` now puts the unborn branch on its upstream.
+
+---
+
 ## [2026-12-03] — v0.1.1: every address says aipass-playground, the culture file is off, the master check reads a full path
 
 ### Fixed

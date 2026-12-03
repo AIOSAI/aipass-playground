@@ -1,12 +1,14 @@
 [<- Back to the README](../README.md)
 
-# `drone docker` — disposable boxes that match this machine
+# `drone docker` — test boxes that match this machine
 
 **Branch** drone · **Code** `apps/modules/docker.py`, `apps/handlers/docker_handler.py`
 
 `drone docker` makes throwaway containers for trying AIPass, or anything else, on a clean copy of
 this machine's OS. One command makes a box and drops you into it; on exit the box is gone unless
-you kept it. The flags and examples are `drone docker --help`.
+you kept it. A kept box can also be lived in for long work: a writable mount, a home that survives
+a remake, and one command run in it unattended (see Kept boxes for long work). The flags and
+examples are `drone docker --help`.
 
 ---
 
@@ -18,9 +20,11 @@ you kept it. The flags and examples are `drone docker --help`.
 | `local` | `bare` plus this checkout's committed HEAD, cloned and pip-installed; the working tree is mounted read-only at `/src` |
 | `dev`, `main` | `bare` plus that branch cloned from origin on github, not from this checkout, and pip-installed |
 | `build [--image <ref>] [--rebuild]` | Builds or refreshes the cached base image and exits, with no box: prints the tag, `cached` or `built`, and the wall time |
-| `list` | Its boxes: name, verb, age, running or stopped, kept or removed on exit; then one line per `aipass-base` image with its age and `current` or `stale` against the Dockerfile text; then one line per `aipass-login-*` volume, or `no login volumes` |
-| `shell <name>` | Starts a kept box if it is stopped, opens a login shell in it, and stops it again when you leave |
-| `rm <name>...`, `rm --all` | Stops, then removes its boxes; records each removal |
+| `list` | Its boxes: name, verb, age, running or stopped, kept or removed on exit; then one line per `aipass-base` image with its age and `current` or `stale` against the Dockerfile text; then one line per `aipass-login-*` and `aipass-home-*` volume, and `no login volumes` when there is no login volume |
+| `shell <name>` | Opens a login shell in a kept box, left as found: a stopped box is started and stopped again when you leave, a running one stays running |
+| `exec <name> -- <command>` | Runs one command in a kept box without a terminal, left as found like `shell`; exits with the command's exit code |
+| `rm <name>...`, `rm --all` | Stops, then removes its boxes; records each removal; a home volume stays |
+| `rm --home <name>` | Removes the box's home volume `aipass-home-<name>` (see Kept boxes for long work) |
 | `rm --login` | Removes the `aipass-login-*` volumes, which clears every sign-in (see Login volumes) |
 
 `local`, `dev` and `main` work from any directory. They take the AIPass checkout drone already
@@ -64,6 +68,8 @@ These apply to `bare`, `local`, `dev` and `main`:
 | `--keep` | The box stays after you exit (default: `--rm`); come back with `drone docker shell <name>` |
 | `--with claude\|codex\|opencode` | Runs that CLI's vendor installer in the box before the shell, output visible; repeatable |
 | `--mount <path>` | Binds a host directory read-only at `/mnt/<basename>`; repeatable |
+| `--mount-rw <path>` | Binds a host directory writable at `/mnt/<basename>`; repeatable; refused as `--mount` is, and for the AIPass tree |
+| `--home` | Puts `/home/aipass` on the named volume `aipass-home-<name>` |
 | `--login` | Named volumes for the CLIs' sign-in directories (see the rules below) |
 | `--image <ref>` | The base image; default is this machine's `ID:VERSION_ID` from `/etc/os-release` |
 | `--rebuild` | Rebuilds the cached base image with `--no-cache` |
@@ -112,13 +118,16 @@ digits, `_`, `.` and `-` turned into `-`, including the `@` and `:` in digest-pi
 host: `aipass-base:ubuntu-26.04`). It is built from a Dockerfile written to a temporary directory:
 the base, `apt-get install` of python3, python3-venv, python3-pip, pipx (so the README's
 `pipx install aipass` runs in a `bare` box as a stranger would run it), git, curl, ca-certificates,
-nodejs, npm, tmux, ripgrep and jq, a user `aipass` with a home,
+nodejs, npm, tmux, ripgrep and jq, a user `aipass` with a home and the user id and group id of
+whoever runs `drone docker` (any user the base holds at that id, and `ubuntu` on an ubuntu base,
+is removed with its home first; an existing group at that id is reused),
 `git config --system --add safe.directory '*'`, then `USER aipass`, `WORKDIR /home/aipass` and an
 empty venv at `~/aipass-venv`. PATH holds `~/.local/bin`, `~/aipass-venv/bin` and
 `~/.opencode/bin`, set both as the image's `ENV` and in `~/.profile`, because a login shell's
 `/etc/profile` resets PATH. `NPM_CONFIG_PREFIX` is `~/.local`, so `npm install -g` works without
 root. The image carries no AIPass and no CLI.
 
+The ids are in the Dockerfile text, so a host user with other ids gets a stale base and a rebuild.
 The image carries the label `aipass.base=<digest of the Dockerfile text>` and
 `aipass.base.ref=<ref>`. A cached image is reused only while its digest label matches the
 Dockerfile drone would write now. When drone's Dockerfile changes, or with `--rebuild` (which adds
@@ -153,7 +162,8 @@ name before docker is called.
 Every box is named `aipass-<verb>-<n>`, where n is one past the highest number for that verb among
 the recorded boxes and the containers docker holds. Every box carries the label
 `aipass.box=<verb>` and a row in `<project>/.ai_central/docker_boxes.jsonl`, beside drone's
-deletion record: name, verb, image, created, kept, mounts. A removal appends a `removed` row,
+deletion record: name, verb, image, created, kept, mounts, writable (the `--mount-rw` paths) and
+home (the home volume's name, or null). A removal appends a `removed` row,
 including automatic removal after a non-kept run, so an explicit name can be used again.
 
 `rm` uses `docker rm -f`, which stops and removes a running box in one call. If a known box
@@ -168,7 +178,7 @@ record and not removed is refused, exit 2, for example
 `aipass-dup-e2e is taken: a box by that name exists; pick another --name or drone docker rm it`.
 So a reused name never overwrites another box's row.
 
-`list`, `shell` and `rm` act only on a name that has a row and a live container carrying the label.
+`list`, `shell`, `exec` and `rm` act only on a name that has a row and a live container carrying the label.
 Anything else is refused as `drone docker did not make <name>`; no other container on the machine
 is ever listed, entered, stopped or removed.
 
@@ -179,11 +189,13 @@ is ever listed, entered, stopped or removed.
    `~/.aws`, `~/.gnupg`, `~/.docker` and `~/.kube`, any path inside one, and any directory
    that holds one (your home, `~/.config`). Both the requested path and each credential path
    are resolved first, so a symlink and its credential target are both refused. A missing path
-   is refused by name.
-2. **`--login` is the only state carried between boxes.** It mounts three named volumes,
+   is refused by name. `--mount-rw` refuses the same paths.
+2. **`--login` and `--home` are the only state carried between boxes.** It mounts three named volumes,
    `aipass-login-claude`, `aipass-login-codex` and `aipass-login-opencode`, at `~/.claude`,
    `~/.codex` and `~/.config/opencode` in the box, so a sign-in made in one box serves the next.
-   It never binds the host's own directories.
+   It never binds the host's own directories. Each box made with `--login` runs
+   `chown -R aipass:` on the three directories as root before its script, so a sign-in written by
+   a box user of another id stays readable.
 
 ## Login volumes
 
@@ -195,6 +207,35 @@ size: measuring it is not cheap), or `no login volumes`.
 writes a `login_removed` row naming the volumes removed. Docker refuses to remove a volume a
 container still uses, kept or running; that refusal is the right result, and drone prints docker's
 error and exits nonzero. Remove or leave the box that holds it, then run `rm --login` again.
+
+## Kept boxes for long work
+
+A kept box that is worked in for months needs four things a throwaway box does not.
+
+**The host user's ids.** The box user `aipass` has the uid and gid of the user who runs
+`drone docker` (see The base image). Mounted files belong to `aipass` inside the box, and a file
+the box writes under a writable mount belongs to that user on the host.
+
+**A writable mount.** `--mount-rw <path>` binds a host directory read-write at `/mnt/<basename>`.
+Read-only stays the default. It refuses what `--mount` refuses (the credential paths, a directory
+holding one, so your home and `/`), and the AIPass tree that runs this machine
+(`resolve_aipass_home()`), any path inside it and any directory holding it: a box writing that
+tree would edit the running AIPass past every hook. A read-only `--mount` of that tree is allowed.
+
+**A home that survives.** `--home` mounts the named volume `aipass-home-<name>` at `/home/aipass`.
+Docker fills a new volume from the image, so the venv and `~/.profile` carry over. The volume
+outlives the box: `rm <name>`, `rm --all` and a Docker prune of containers leave it, and a new box
+made with the same `--name` and `--home` finds the old home as it was. A volume that already
+exists is not refilled from a rebuilt base. `drone docker rm --home <name>` removes it and writes a
+`home_removed` row; a name docker would refuse is refused first, a volume that is not there is
+refused in one line, and docker's refusal of a volume a container still uses passes through. A box
+that holds the volume is removed first. `--login` mounts its three volumes inside it as before.
+
+**One command, unattended.** `drone docker exec <name> -- <command>` runs the command through
+`docker exec ... bash -lc`, prints its output, and exits with its exit code. A box that was stopped
+is started first and stopped after, even when the command fails; a box that was already running is
+left running, so an attached editor session is not cut. `--` is optional; the command words follow
+the same quoting rule as `-- <command>` at creation. `shell <name>` follows the same rule.
 
 ## When docker cannot answer
 

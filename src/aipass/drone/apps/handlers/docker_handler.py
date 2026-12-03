@@ -1,9 +1,9 @@
 # =================== AIPass ====================
 # Name: docker_handler.py
 # Description: drone docker: the base Dockerfile, the docker argv per verb, names, the box ledger
-# Version: 1.2.0
+# Version: 1.3.0
 # Created: 2026-11-24
-# Modified: 2026-12-01
+# Modified: 2026-12-03
 # =============================================
 
 """The pieces behind ``drone docker``: docs/docker.md.
@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
 import shlex
 import shutil
@@ -67,6 +68,7 @@ CREDENTIAL_DIRS = (
 # Docker's own rule for a container name.
 NAME_RULE = r"^[a-zA-Z0-9][a-zA-Z0-9_.-]*$"
 LOGIN_VOLUMES = tuple(f"aipass-login-{cli}" for cli in LOGIN_DIRS)
+HOME_VOLUME_PREFIX = "aipass-home-"
 EXIT_USAGE = 2
 
 USERMOD_LINE = "Add yourself to the docker group, then log in again: sudo usermod -aG docker $USER"
@@ -101,8 +103,14 @@ def base_tag(image_ref: str) -> str:
     return "aipass-base:" + re.sub(r"[^a-zA-Z0-9_.-]", "-", image_ref)
 
 
+def host_ids() -> tuple[int, int]:
+    """The user id and group id of whoever runs drone docker: the box user aipass gets both."""
+    return os.getuid(), os.getgid()
+
+
 def dockerfile_text(image_ref: str) -> str:
-    """The base image: tools, user aipass, no AIPass and no CLI."""
+    """The base image: tools, user aipass with the host user's ids, no AIPass and no CLI."""
+    uid, gid = host_ids()
     config_dirs = " ".join(f"{BOX_HOME}/{d}" for d in LOGIN_DIRS.values())
     path = f"{BOX_HOME}/.local/bin:{BOX_HOME}/aipass-venv/bin:{BOX_HOME}/.opencode/bin:$PATH"
     return f"""FROM {image_ref}
@@ -110,7 +118,10 @@ ENV DEBIAN_FRONTEND=noninteractive
 RUN apt-get update -qq && apt-get install -y -qq --no-install-recommends \\
       python3 python3-venv python3-pip pipx git curl ca-certificates nodejs npm tmux ripgrep jq \\
     && rm -rf /var/lib/apt/lists/* \\
-    && useradd -m -s /bin/bash aipass \\
+    && for u in ubuntu $(getent passwd {uid} | cut -d: -f1); do \\
+         if [ "$u" != root ] && id -u "$u" >/dev/null 2>&1; then userdel -r "$u"; fi; done \\
+    && (getent group {gid} >/dev/null || groupadd -g {gid} aipass) \\
+    && useradd -m -s /bin/bash -u {uid} -g {gid} aipass \\
     && git config --system --add safe.directory '*'
 USER aipass
 WORKDIR {BOX_HOME}
@@ -126,18 +137,30 @@ def base_stamp(image_ref: str) -> str:
     return hashlib.sha256(dockerfile_text(image_ref).encode("utf-8")).hexdigest()[:12]
 
 
-def check_mount(path_str: str, home: Path | None = None) -> Path:
-    """The resolved host path to bind read-only; refuse a missing path or a credential dir."""
+def check_mount(path_str: str, home: Path | None = None, flag: str = "--mount") -> Path:
+    """The resolved host path to bind; refuse a missing path or a credential dir."""
     path = Path(path_str).expanduser().resolve()
     if not path.exists():
-        raise BoxRefusal(f"--mount {path_str} refused: no such path")
+        raise BoxRefusal(f"{flag} {path_str} refused: no such path")
     home = (home or Path.home()).resolve()
     for rel in CREDENTIAL_DIRS:
         cred = (home / rel).resolve()
         if path == cred or cred in path.parents or path in cred.parents:
             raise BoxRefusal(
-                f"--mount {path_str} refused: it is, holds or sits in ~/{rel}; host credentials never enter a box"
+                f"{flag} {path_str} refused: it is, holds or sits in ~/{rel}; host credentials never enter a box"
             )
+    return path
+
+
+def check_writable(path_str: str, aipass_tree: Path | None) -> Path:
+    """A --mount path that is also not, inside or holding the AIPass tree: a box never writes the AIPass that runs it."""
+    path = check_mount(path_str, flag="--mount-rw")
+    tree = aipass_tree.resolve() if aipass_tree is not None else None
+    if tree is not None and (path == tree or tree in path.parents or path in tree.parents):
+        raise BoxRefusal(
+            f"--mount-rw {path_str} refused: it is, holds or sits in the AIPass tree {tree}; "
+            "a box never writes the AIPass that runs this machine"
+        )
     return path
 
 
@@ -167,6 +190,8 @@ def run_argv(
     mounts: list[Path],
     login: bool,
     repo_root: Path | None,
+    writable: list[Path] | None = None,
+    home: bool = False,
 ) -> list[str]:
     """``docker run -d`` for one box; sleep keeps it up, so a kept box can always be started and entered."""
     argv = ["docker", "run", "-d", "--init"]
@@ -177,6 +202,10 @@ def run_argv(
         argv += ["-v", f"{repo_root}:/src:ro"]
     for path in mounts:
         argv += ["-v", f"{path}:/mnt/{path.name}:ro"]
+    for path in writable or []:
+        argv += ["-v", f"{path}:/mnt/{path.name}:rw"]
+    if home:
+        argv += ["-v", f"{HOME_VOLUME_PREFIX}{name}:{BOX_HOME}"]
     if login:
         for cli, rel in LOGIN_DIRS.items():
             argv += ["-v", f"aipass-login-{cli}:{BOX_HOME}/{rel}"]
@@ -213,6 +242,7 @@ def launch(
     url: str | None,
     *,
     tty: bool,
+    writable: list[Path] | None = None,
 ) -> int:
     """Start the box, record it, exec its script on this terminal, stop it; the exec's exit code."""
     argv = run_argv(
@@ -223,6 +253,8 @@ def launch(
         mounts=mounts,
         login=opts["login"],
         repo_root=repo_root,
+        writable=writable,
+        home=opts["home"],
     )
     started = docker(argv[1:])
     if started.returncode != 0:
@@ -236,15 +268,27 @@ def launch(
             "created": time.time(),
             "kept": opts["keep"],
             "mounts": [str(m) for m in mounts],
+            "writable": [str(m) for m in writable or []],
+            "home": f"{HOME_VOLUME_PREFIX}{name}" if opts["home"] else None,
         }
     )
     logger.info("docker: running %s from %s", name, image_ref)
     try:
+        if opts["login"]:
+            claim_login(name)
         return attach(exec_argv(name, box_script(verb, opts["with"], url, opts["command"]), tty))
     finally:
         # shortcut: the creating session owns the box lifetime; shared sessions need a separate contract.
         if stop(name) and not opts["keep"]:
             record({"event": "removed", "name": name})
+
+
+def claim_login(name: str) -> None:
+    """Hand the sign-in dirs to the box user; a volume written by a box user of another id is unreadable to this one."""
+    dirs = [f"{BOX_HOME}/{rel}" for rel in LOGIN_DIRS.values()]
+    claimed = docker(["exec", "-u", "root", name, "chown", "-R", "aipass:", *dirs])
+    if claimed.returncode != 0:
+        raise BoxRefusal(f"the sign-in dirs in {name} could not be handed to aipass: {claimed.stderr.strip()}")
 
 
 def stop(name: str) -> bool:
@@ -408,9 +452,10 @@ def live_states() -> dict[str, str]:
     return states
 
 
-def login_volumes() -> list[str]:
-    """The ``aipass-login-*`` volumes docker holds."""
-    return docker(["volume", "ls", "--filter", "name=^aipass-login-", "--format", "{{.Name}}"]).stdout.split()
+def box_volumes() -> list[str]:
+    """The ``aipass-login-*`` and ``aipass-home-*`` volumes docker holds."""
+    listed = docker(["volume", "ls", "--filter", "name=^aipass-", "--format", "{{.Name}}"]).stdout.split()
+    return [v for v in listed if v.startswith(("aipass-login-", HOME_VOLUME_PREFIX))]
 
 
 def next_name(verb: str, rows: list[dict]) -> str:

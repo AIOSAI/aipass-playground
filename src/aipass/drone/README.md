@@ -36,6 +36,8 @@ drone @git status                 # Read-only git, available to every branch
 - **Makes disposable test boxes.** `drone docker` runs clean Ubuntu or Debian containers, blocks
   credential mounts, and records both creation and removal so throwaway names can be reused.
   `drone docker build` warms the cached base ahead, and a box says so before it builds one.
+  A kept box can be lived in: the host user's ids, a writable mount, a home volume that survives
+  a remake, and `drone docker exec` for one unattended command.
 
 Not a task runner, not a scheduler, and never a writer of another branch's files.
 
@@ -51,7 +53,7 @@ written down here and cannot go stale:
 - `drone @git --help` — every git verb, its tier, the machine surface and the external-repo door,
   including each refusal exactly as it prints.
 - `drone rm --help` — the delete rules, the carve-outs and the stale-temp sweep.
-- `drone docker --help` — disposable test boxes: the verbs, the options and the two rules.
+- `drone docker --help` — test boxes: the verbs, the options and the rules.
 
 ---
 
@@ -111,7 +113,7 @@ Depth lives in [docs/](docs/), one file per module or handler group:
 | [docs/external_repo_door.md](docs/external_repo_door.md) | `--repo <path>`: the admin-seat door into a repository that is not AIPass, and its ledger |
 | [docs/rm_and_the_record.md](docs/rm_and_the_record.md) | The delete record, the sibling-branch guard, the contains-a-citizen fence, dot names, and stale mode |
 | [docs/broker.md](docs/broker.md) | The broker removal lane, its one decision with drone rm, and its server-side path verification |
-| [docs/docker.md](docs/docker.md) | Disposable test boxes: the verbs, the base image and when it builds, names and the record, no host credentials, `--login` |
+| [docs/docker.md](docs/docker.md) | Test boxes: the verbs, the base image and when it builds, names and the record, no host credentials, `--login`, kept boxes for long work (`--mount-rw`, `--home`, `exec`) |
 | [docs/testing.md](docs/testing.md) | How the suite is run and judged, the standards lanes, the mutation bar |
 
 ---
