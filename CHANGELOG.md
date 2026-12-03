@@ -9,6 +9,18 @@ PyPI version — not the changelog header.
 
 ---
 
+## [2026-12-03] — v0.1.1: every address says aipass-playground, the culture file is off, the master check reads a full path
+
+### Fixed
+
+- **flow: the dev master check takes a full path for the contents source** (2026-12-03). `master_check.sh` read the contents page's source file only relative to the plans' folder; a Contents row naming a full path made it report that no source exists, which switched off its test that every linked page is on the contents page. A path that exists as written is used as it is; a relative one is still read from the plans' folder.
+
+### Changed
+
+- **The culture file is switched off** (2026-12-02, the owner's ruling). `.claude/AGENTS.md` is no longer tracked: the owner renamed it to `AGENTS.md(disabled)`, a name the repository ignores. Two tests on plain Claude sessions (the file as the session's instructions against none: 11 probes, two models, 220 sessions) showed the same acts with it and without it; it showed only in the wording of replies. The session-start hook still injects a culture file where one exists; with none it logs one warning and injects nothing.
+
+- **Every address of the repository says `AIOSAI/aipass-playground`** (2026-12-02). The repository was renamed on 2026-12-01; the old address forwards only until another repository takes it. Changed in the code that builds addresses (`aipass install` clones the new one; drone's default repository for releases, issues and pull-request reads; the release notice; the feedback link; the link written into every new project), in `pyproject.toml`, the README and the other public files, drone's docs, the merge playbook, and the tests that pin them. A fresh clone now lands in a folder named `aipass-playground`, so the quick-start lines say `cd aipass-playground`. Two lines of `drone @git issue --help` were rewrapped to stay within 80 columns.
+
 ## [2026-12-01] — v0.1.0: the package becomes aipass-playground and starts at 0.1.0; the dev master plan gets a check; two git and install fixes
 
 ### Changed

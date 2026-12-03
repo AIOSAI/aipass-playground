@@ -2,8 +2,8 @@
 # aipass — cold-clone entry point (pre-venv launcher)
 #
 # The first command after cloning:
-#   git clone https://github.com/AIOSAI/AIPass.git
-#   cd AIPass
+#   git clone https://github.com/AIOSAI/aipass-playground.git
+#   cd aipass-playground
 #   ./aipass install
 #
 # Pre-setup: only `install` is available — delegates to setup.sh.
@@ -39,7 +39,7 @@ After setup, all aipass commands become available:
   ./aipass --help            # every command
 
 Quick start:
-  git clone https://github.com/AIOSAI/AIPass.git
-  cd AIPass
+  git clone https://github.com/AIOSAI/aipass-playground.git
+  cd aipass-playground
   ./aipass install
 HELP

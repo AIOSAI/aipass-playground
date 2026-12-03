@@ -463,7 +463,7 @@ def page(command: str | None = None) -> str:
         "  release list           Published releases and their notes (release --help)\n"
         "  label list             The repo's GitHub labels (label --help)\n"
         "  alerts list [--state S] [--pr N]  The repo's code-scanning alerts (alerts --help)\n"
-        "  issue create|comment --repo AIOSAI/AIPass --body 'text'\n"
+        "  issue create|comment --repo AIOSAI/aipass-playground --body 'text'\n"
         "                         File upstream from any seat; the body is signed\n"
         "                         with your seat and project\n"
         "Owner (the repo's registry owner: devpulse in AIPass):\n"

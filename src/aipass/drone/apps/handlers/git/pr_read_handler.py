@@ -25,7 +25,7 @@ from aipass.drone.apps.handlers.json_flags import strip_json_flag, wants_json
 STATES = ("open", "all")
 LIST_FLAGS = ("--base", "--head", "--marker", "--state")
 # gh pr list has no head-prefix or body filter, so both are applied to the newest this-many PRs.
-# Bodies and checks for 200 or more make GitHub's GraphQL answer 502, measured on AIOSAI/AIPass.
+# Bodies and checks for 200 or more make GitHub's GraphQL answer 502, measured on AIOSAI/aipass-playground.
 LIST_LIMIT = 100
 LIST_FIELDS = "number,headRefName,headRefOid,baseRefName,state,title,createdAt,url,body,statusCheckRollup"
 VIEW_FIELDS = "number,headRefName,headRefOid,baseRefName,state,mergeable,title,createdAt,url,body,statusCheckRollup"

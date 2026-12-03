@@ -3,7 +3,7 @@
 # Description: The git read doors and their --json, remote, gh tiers, merge-main, the read twins and lock
 # Version: 1.0.9
 # Created: 2026-08-18
-# Modified: 2026-11-25
+# Modified: 2026-12-02
 # =============================================
 
 """Tests for apps/modules/git_module.py's --json on status/log/show and apps/handlers/git/remote_handler.py."""
@@ -665,7 +665,7 @@ class TestGhPassthroughTiers:
             assert f"  {command} <write> " in owner_part
         assert "  gh issue list|view|status  drone @git issue list|view|status\n" in page
         gh_lines = [line for line in page.splitlines() if line.startswith(tuple(f"  {c} " for c in GH_SUBCOMMANDS))]
-        assert "  issue create|comment --repo AIOSAI/AIPass --body 'text'\n" in global_part
+        assert "  issue create|comment --repo AIOSAI/aipass-playground --body 'text'\n" in global_part
         assert len(gh_lines) == 7
         assert all(len(line) <= 80 for line in gh_lines)
 

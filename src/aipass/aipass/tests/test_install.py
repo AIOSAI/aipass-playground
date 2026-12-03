@@ -3,7 +3,7 @@
 # Description: Tests for aipass install — one-command bootstrap (DPLAN-0233)
 # Version: 1.8.0
 # Created: 2026-07-05
-# Modified: 2026-11-26
+# Modified: 2026-12-02
 # =============================================
 
 """Tests for apps/modules/install.py (DPLAN-0233) and the install command it drives."""
@@ -1578,12 +1578,12 @@ class TestClonedBranchIsNamed:
 
     def test_a_home_cloned_from_a_checkout_takes_its_origin_and_every_branch(self, tmp_path) -> None:
         """Pins the box: origin was file:///home/aipass/AIPass-src, fetching dev only. Mutant: no repoint -> red."""
-        checkout = self._checkout(tmp_path, "https://github.com/AIOSAI/AIPass.git")
+        checkout = self._checkout(tmp_path, "https://github.com/AIOSAI/aipass-playground.git")
         home = tmp_path / "AIPass"
         with patch.object(_install.console, "print"):
             assert _install._clone_repo(home, dry_run=False, source=checkout.as_uri()) is True
         config = (home / ".git" / "config").read_text(encoding="utf-8")
-        assert "url = https://github.com/AIOSAI/AIPass.git" in config
+        assert "url = https://github.com/AIOSAI/aipass-playground.git" in config
         assert "fetch = +refs/heads/*:refs/remotes/origin/*" in config
         assert "file://" not in config
 

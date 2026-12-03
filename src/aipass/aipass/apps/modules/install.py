@@ -37,7 +37,7 @@ from aipass.aipass.apps.handlers.ui.progress import render_step_header
 
 COMMAND = "install"
 TOTAL_STEPS = 5
-REPO_URL = "https://github.com/AIOSAI/AIPass.git"
+REPO_URL = "https://github.com/AIOSAI/aipass-playground.git"
 _URL_PREFIXES = ("https://", "http://", "ssh://", "git://", "file://", "git@")
 DEFAULT_HOME = Path.home() / "AIPass"
 

@@ -3,13 +3,13 @@
 # Description: Tests for the read lane's per-file diff, commit patch, log, commit detail and remote link-cards
 # Version: 1.1.2
 # Created: 2026-10-08
-# Modified: 2026-11-02
+# Modified: 2026-12-02
 # =============================================
 
 """Tests for read_diff, read_git_log, read_commit and read_git_remote in apps/handlers/host/git_reads.py."""
 
 # The declared pass — what is NOT tested here, and what covers it instead:
-# sentry: no-test-needed(external) — drone's own diff, show, log and remote output; subprocess.run and the diff door's Popen are faked here
+# sentry: no-test-needed(external) — drone's diff, show, log and remote output; subprocess.run and Popen are faked
 
 import io
 import json
@@ -624,13 +624,13 @@ class TestGitRemote:
         """The whole point of the lane."""
         answer = host_git.read_git_remote("demo")
 
-        assert answer["url"] == "https://github.com/AIOSAI/AIPass.git"
+        assert answer["url"] == "https://github.com/AIOSAI/aipass-playground.git"
 
     def test_the_browsable_form_drops_the_dot_suffix(self, remote_repo: dict) -> None:
         """`/pulls` appended to a URL ending in the clone suffix is a 404 on every forge."""
         answer = host_git.read_git_remote("demo")
 
-        assert answer["web"] == "https://github.com/AIOSAI/AIPass"
+        assert answer["web"] == "https://github.com/AIOSAI/aipass-playground"
 
     def test_the_configured_url_is_never_rewritten(self, remote_repo: dict) -> None:
         """`url` is what the repository says, `web` is what a person can open."""
@@ -653,7 +653,7 @@ class TestGitRemote:
             remotes_document(
                 [
                     {"name": "upstream", "fetch": "https://github.com/other/thing.git", "redacted": False},
-                    {"name": "origin", "fetch": "https://github.com/AIOSAI/AIPass.git", "redacted": False},
+                    {"name": "origin", "fetch": "https://github.com/AIOSAI/aipass-playground.git", "redacted": False},
                 ]
             )
         )
@@ -661,7 +661,7 @@ class TestGitRemote:
         answer = host_git.read_git_remote("demo")
 
         assert answer["remote"] == "origin"
-        assert "AIPass" in answer["url"]
+        assert "aipass-playground" in answer["url"]
 
     def test_without_an_origin_the_first_one_answers_and_is_named(self, remote_repo: dict) -> None:
         """No origin is not an error; the `remote` field keeps the fallback visible."""
@@ -675,10 +675,12 @@ class TestGitRemote:
     def test_a_push_only_remote_still_answers(self, remote_repo: dict) -> None:
         """The door reports fetch and push separately; push-only is unusual, not broken."""
         remote_repo["serve"](
-            remotes_document([{"name": "origin", "push": "https://github.com/AIOSAI/AIPass.git", "redacted": False}])
+            remotes_document(
+                [{"name": "origin", "push": "https://github.com/AIOSAI/aipass-playground.git", "redacted": False}]
+            )
         )
 
-        assert host_git.read_git_remote("demo")["web"] == "https://github.com/AIOSAI/AIPass"
+        assert host_git.read_git_remote("demo")["web"] == "https://github.com/AIOSAI/aipass-playground"
 
     def test_a_repository_with_no_remote_answers_the_same_shape_with_null_links(self, remote_repo: dict) -> None:
         """Contract C-D: no remote is a fact about the repository, never a refusal."""
@@ -750,15 +752,24 @@ class TestRemoteURLForms:
 
     def test_the_scp_short_form_becomes_browsable(self, remote_repo: dict) -> None:
         """The form every forge offers by default."""
-        assert self._web(remote_repo, "git@github.com:AIOSAI/AIPass.git") == "https://github.com/AIOSAI/AIPass"
+        assert (
+            self._web(remote_repo, "git@github.com:AIOSAI/aipass-playground.git")
+            == "https://github.com/AIOSAI/aipass-playground"
+        )
 
     def test_an_explicit_ssh_url_becomes_browsable(self, remote_repo: dict) -> None:
         """The long form of the same thing."""
-        assert self._web(remote_repo, "ssh://git@github.com/AIOSAI/AIPass.git") == "https://github.com/AIOSAI/AIPass"
+        assert (
+            self._web(remote_repo, "ssh://git@github.com/AIOSAI/aipass-playground.git")
+            == "https://github.com/AIOSAI/aipass-playground"
+        )
 
     def test_the_anonymous_protocol_becomes_browsable(self, remote_repo: dict) -> None:
         """Read-only clone URLs still describe a page a person can open."""
-        assert self._web(remote_repo, "git://github.com/AIOSAI/AIPass.git") == "https://github.com/AIOSAI/AIPass"
+        assert (
+            self._web(remote_repo, "git://github.com/AIOSAI/aipass-playground.git")
+            == "https://github.com/AIOSAI/aipass-playground"
+        )
 
     def test_http_is_not_silently_upgraded(self, remote_repo: dict) -> None:
         """ssh has no browsable form so converting it is forced; http has one, so it stays."""
@@ -793,7 +804,7 @@ class TestRemoteCredentialsNeverTravel:
 
     # Generated per run: a token-shaped literal trips secret scanners.
     SECRET = f"ghp_{secrets.token_hex(8)}"
-    WITH_SECRET = f"https://aiosai:{SECRET}@github.com/AIOSAI/AIPass.git"
+    WITH_SECRET = f"https://aiosai:{SECRET}@github.com/AIOSAI/aipass-playground.git"
 
     def test_a_password_in_the_url_is_redacted(self, remote_repo: dict) -> None:
         """The secret never leaves this process, in any field."""
@@ -814,13 +825,13 @@ class TestRemoteCredentialsNeverTravel:
 
     def test_a_token_with_no_user_is_redacted_and_announced(self, remote_repo: dict) -> None:
         """`https://<token>@host` is how a token rides with no password half; it is the whole secret."""
-        remote_repo["serve"](remote_document(f"https://{self.SECRET}@github.com/AIOSAI/AIPass.git"))
+        remote_repo["serve"](remote_document(f"https://{self.SECRET}@github.com/AIOSAI/aipass-playground.git"))
 
         answer = host_git.read_git_remote("demo")
 
         assert self.SECRET not in json.dumps(answer)
         assert answer["redacted"] is True
-        assert answer["url"] == "https://***@github.com/AIOSAI/AIPass.git"
+        assert answer["url"] == "https://***@github.com/AIOSAI/aipass-playground.git"
 
     def test_the_redaction_is_announced_never_silent(self, remote_repo: dict) -> None:
         """An operator comparing this to their configuration must see that it was changed."""
@@ -834,7 +845,7 @@ class TestRemoteCredentialsNeverTravel:
 
     def test_upstreams_own_verdict_survives_even_when_nothing_is_left_to_strip(self, remote_repo: dict) -> None:
         """If drone already replaced the secret, our no-op pass must not un-announce their verdict."""
-        remote_repo["serve"](remote_document("https://***@github.com/AIOSAI/AIPass.git", redacted=True))
+        remote_repo["serve"](remote_document("https://***@github.com/AIOSAI/aipass-playground.git", redacted=True))
 
         assert host_git.read_git_remote("demo")["redacted"] is True
 
@@ -845,7 +856,7 @@ class TestRemoteCredentialsNeverTravel:
         answer = host_git.read_git_remote("demo")
 
         assert "aiosai" in answer["url"]
-        assert "github.com/AIOSAI/AIPass" in answer["url"]
+        assert "github.com/AIOSAI/aipass-playground" in answer["url"]
 
     def test_the_web_form_carries_no_user_at_all(self, remote_repo: dict) -> None:
         """A browsable link needs no identity in it, so it is given none."""
@@ -853,12 +864,12 @@ class TestRemoteCredentialsNeverTravel:
 
         answer = host_git.read_git_remote("demo")
 
-        assert answer["web"] == "https://github.com/AIOSAI/AIPass"
+        assert answer["web"] == "https://github.com/AIOSAI/aipass-playground"
         assert "@" not in answer["web"]
 
     def test_the_ssh_user_is_not_a_credential(self, remote_repo: dict) -> None:
         """`git@github.com` carries the standard ssh user and no secret."""
-        remote_repo["serve"](remote_document("git@github.com:AIOSAI/AIPass.git"))
+        remote_repo["serve"](remote_document("git@github.com:AIOSAI/aipass-playground.git"))
 
         assert host_git.read_git_remote("demo")["redacted"] is False
 
@@ -867,12 +878,12 @@ class TestRemoteCredentialsNeverTravel:
         THE ONE THAT ACTUALLY REACHES THE RULE: the scp form has no `://` and skips the bare-user check;
         `ssh://git@` has a scheme AND a colonless user.
         """
-        remote_repo["serve"](remote_document("ssh://git@github.com/AIOSAI/AIPass.git"))
+        remote_repo["serve"](remote_document("ssh://git@github.com/AIOSAI/aipass-playground.git"))
 
         answer = host_git.read_git_remote("demo")
 
         assert answer["redacted"] is False
-        assert answer["url"] == "ssh://git@github.com/AIOSAI/AIPass.git"
+        assert answer["url"] == "ssh://git@github.com/AIOSAI/aipass-playground.git"
 
 
 class TestTheRemoteLaneReadsNoConfiguration:
@@ -900,7 +911,7 @@ class TestTheRemoteLaneReadsNoConfiguration:
         fake_drone.get_branch_info.return_value = {"name": "DEMO", "path": str(branch)}
 
         completed = MagicMock()
-        completed.stdout = remote_document("https://github.com/AIOSAI/AIPass.git")
+        completed.stdout = remote_document("https://github.com/AIOSAI/aipass-playground.git")
         completed.stderr = ""
         completed.returncode = 0
 
@@ -914,7 +925,7 @@ class TestTheRemoteLaneReadsNoConfiguration:
         ):
             answer = host_git.read_git_remote("demo")
 
-        assert answer["web"] == "https://github.com/AIOSAI/AIPass"
+        assert answer["web"] == "https://github.com/AIOSAI/aipass-playground"
 
     def test_a_repository_configuration_is_never_opened(self, remote_repo: dict) -> None:
         """Watched via Path.open, not the source: a second resolution can be spelled any way."""

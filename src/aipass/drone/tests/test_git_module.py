@@ -3,7 +3,7 @@
 # Description: Tests for the @git module — routing, help, auth, scope footer, merge gate, gh verbs, untrack, release
 # Version: 1.6.4
 # Created: 2026-04-21
-# Modified: 2026-11-26
+# Modified: 2026-12-02
 # =============================================
 
 """Tests for apps/modules/git_module.py: command routing, help, the auth gate and the verbs it fronts."""
@@ -683,9 +683,9 @@ class TestIssueViewRewrite:
 
     def test_unrelated_flags_survive(self) -> None:
         """--repo is not a rendering choice — it must reach the CLI untouched."""
-        rewritten = _spawned_issue_args(["view", "728", "--repo", "AIOSAI/AIPass"])
+        rewritten = _spawned_issue_args(["view", "728", "--repo", "AIOSAI/aipass-playground"])
 
-        assert rewritten[:4] == ["view", "728", "--repo", "AIOSAI/AIPass"]
+        assert rewritten[:4] == ["view", "728", "--repo", "AIOSAI/aipass-playground"]
         assert "--json" in rewritten
 
     @pytest.mark.parametrize("flag", ["--json", "--jq", "-q", "--template", "-t", "--web", "-w"])
@@ -1086,7 +1086,7 @@ class TestUntrack:
 # ===========================================================================
 
 _PUBLIC = {"private": False}
-_PAGE = "repos/AIOSAI/AIPass/releases?per_page=100&page={n}"
+_PAGE = "repos/AIOSAI/aipass-playground/releases?per_page=100&page={n}"
 _RELEASES = [
     {
         "tag_name": "v3",
@@ -1122,7 +1122,7 @@ def _release(args: list[str], answers: dict[str, object], calls: list[str], gh_m
 
 
 _RELEASE_MOD = "aipass.drone.apps.handlers.git.release_handler"
-_AIPASS_RELEASES = {"repos/AIOSAI/AIPass": _PUBLIC, _PAGE.format(n=1): _RELEASES}
+_AIPASS_RELEASES = {"repos/AIOSAI/aipass-playground": _PUBLIC, _PAGE.format(n=1): _RELEASES}
 
 
 class TestReleaseList:
@@ -1145,7 +1145,7 @@ class TestReleaseList:
             "stderr": "",
             "exit_code": 0,
         }
-        assert calls == ["repos/AIOSAI/AIPass", _PAGE.format(n=1)]
+        assert calls == ["repos/AIOSAI/aipass-playground", _PAGE.format(n=1)]
 
     def test_since_stops_before_its_tag_and_a_mistyped_tag_is_refused_even_past_the_limit(
         self, sentry_dir: Path
@@ -1159,7 +1159,7 @@ class TestReleaseList:
         assert capped["stdout"].startswith("v3  ") and "\nv2  " not in capped["stdout"]
         assert typo == {
             "stdout": "",
-            "stderr": release_handler.REFUSE_SINCE.format(tag="v0", repo="AIOSAI/AIPass"),
+            "stderr": release_handler.REFUSE_SINCE.format(tag="v0", repo="AIOSAI/aipass-playground"),
             "exit_code": 1,
         }
 
@@ -1169,7 +1169,7 @@ class TestReleaseList:
             {"tag_name": f"v1.{n}", "name": "", "published_at": "", "body": "", "draft": False}
             for n in range(100, 0, -1)
         ]
-        answers = {"repos/AIOSAI/AIPass": _PUBLIC, _PAGE.format(n=1): newer, _PAGE.format(n=2): _RELEASES}
+        answers = {"repos/AIOSAI/aipass-playground": _PUBLIC, _PAGE.format(n=1): newer, _PAGE.format(n=2): _RELEASES}
 
         result = _release(["list", "--since", "v2", "--limit", "2"], answers, [])
 
@@ -1185,12 +1185,12 @@ class TestReleaseList:
 
         assert json.loads(result["stdout"]) == {
             "ok": True,
-            "repo": "AIOSAI/AIPass",
+            "repo": "AIOSAI/aipass-playground",
             "count": 1,
             "releases": [
                 {"tag": "v3", "published_at": "2026-10-03T00:00:00Z", "name": "three", "body": "## v3\r\n\r\n- fix"}
             ],
-            "message": "1 release(s) of github.com/AIOSAI/AIPass",
+            "message": "1 release(s) of github.com/AIOSAI/aipass-playground",
         }
         assert result["exit_code"] == 0
         assert json.loads(refused["stdout"]) == {
@@ -1356,7 +1356,8 @@ _ALERT_12 = {
 
 
 class TestAlerts:
-    """alerts list reads code-scanning alerts; dismiss closes an open one with its reason and comment; reopen undoes it."""
+    """alerts list reads code-scanning alerts; dismiss closes an open one with its reason and comment; reopen
+    undoes it."""
 
     def test_list_prints_number_rule_severity_state_and_place_one_row_each(self, builder_seat: Path) -> None:
         """Mutant: the state query dropped — dismissed alerts are listed as if open."""

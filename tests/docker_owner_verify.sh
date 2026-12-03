@@ -23,7 +23,7 @@ echo "==============================================="
 # --- Phase 1: real clone of dev + install ---
 echo "--- Phase 1: clone dev + ./aipass install ---"
 rm -rf "$HOME/workspace" && mkdir -p "$HOME/workspace" && cd "$HOME/workspace"
-if git clone -b dev --depth 1 https://github.com/AIOSAI/AIPass.git 2>&1 | tail -1; then
+if git clone -b dev --depth 1 https://github.com/AIOSAI/aipass-playground.git 2>&1 | tail -1; then
     ok "clone dev"
 else
     bad "clone dev"; echo "Cannot continue."; exit 1

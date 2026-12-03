@@ -2,7 +2,7 @@
 # Throwaway diagnostic: full ./aipass install output + exit code + symlink state.
 set -uo pipefail
 cd "$HOME" && rm -rf ws && mkdir ws && cd ws
-git clone -b dev --depth 1 https://github.com/AIOSAI/AIPass.git 2>&1 | tail -1
+git clone -b dev --depth 1 https://github.com/AIOSAI/aipass-playground.git 2>&1 | tail -1
 cd AIPass
 echo "===== FULL INSTALL OUTPUT ====="
 ./aipass install

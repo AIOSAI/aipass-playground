@@ -16,7 +16,7 @@ Auth is centralised in `verify_git_access()` and checked **once**, at the top of
 
 | Tier | Who | What it covers |
 |------|-----|----------------|
-| **Global** | All branches | the read doors and the passthroughs — status, diff, log, show, blame, tracked, export, remote, lock, branches, tag listing, release list, label list, alerts list, `pr list` and `pr view` (the key `pr-read`), the `gh` reads, and `issue create` / `issue comment` aimed at AIOSAI/AIPass |
+| **Global** | All branches | the read doors and the passthroughs — status, diff, log, show, blame, tracked, export, remote, lock, branches, tag listing, release list, label list, alerts list, `pr list` and `pr view` (the key `pr-read`), the `gh` reads, and `issue create` / `issue comment` aimed at AIOSAI/aipass-playground |
 | **Owner** | The project's registry-declared owner — **earned, never hardcoded** (devpulse in AIPass) | everything that writes: commit, uncommit, untrack, restore, checkout, push (outside AIPass), the PR verbs, branch deletion, prune-temp, sync, merge-main, merge, smart-sync, unlock, tag, fix, release edit, label create, alerts dismiss, remote set, and the `gh` writes |
 | **CI cure** | The one citizen whose registry entry carries `ci_cure: true` (@trigger in AIPass) | `ci-cure` alone: commit a CI cure on dev and push dev |
 
@@ -35,7 +35,7 @@ entry of the registry; two holders refuse both. Outside AIPass's own registry th
 capability refusal: its fence is AIPass's tree.
 
 **Issues are the contribution channel.** `issue create` and `issue comment` with
-`--repo AIOSAI/AIPass` (or `-R`) ask the gate for `issue-contribute`, a global key, so any citizen
+`--repo AIOSAI/aipass-playground` (or `-R`) ask the gate for `issue-contribute`, a global key, so any citizen
 of any project may file upstream. The body is signed `Filed through drone @git by @<seat>, project
 <project>.`; `--body-file`, `--editor` and `--web` are refused, because a body gh reads itself never
 passes through drone to be signed. Every other issue write, and create or comment aimed at any other

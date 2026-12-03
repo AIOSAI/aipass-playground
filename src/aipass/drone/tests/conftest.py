@@ -3,7 +3,7 @@
 # Description: Shared fixtures for the drone suite
 # Version: 1.5.0
 # Created: 2026-03-05
-# Modified: 2026-11-29
+# Modified: 2026-12-02
 # =============================================
 
 """Shared pytest fixtures for drone tests."""
@@ -235,7 +235,7 @@ def mock_infrastructure(tmp_path, monkeypatch) -> Path:
 
 
 _REAL_RUN = subprocess.run
-GITHUB_SLUG = "AIOSAI/AIPass"
+GITHUB_SLUG = "AIOSAI/aipass-playground"
 
 
 def _real_git(cwd: Path, *argv: str) -> subprocess.CompletedProcess:
@@ -309,7 +309,8 @@ def chore_ledger(tmp_path: Path) -> list[dict]:
 
 @pytest.fixture()
 def aipass_github(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    """An AIPass root whose origin is github.com/AIOSAI/AIPass, standing in devpulse's seat; returns the root.
+    """An AIPass root whose origin is github.com/AIOSAI/aipass-playground, standing in devpulse's seat;
+    returns the root.
 
     Git reads no host config, commits as a fixed identity (a CI runner has none to auto-detect) and stops at
     tmp_path; the caller env is cleared so the seat decides who calls.

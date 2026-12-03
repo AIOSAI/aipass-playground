@@ -3,7 +3,7 @@
 # Name: tests/conftest.py
 # Description: Shared pytest fixtures for trigger tests
 # Created: 2025-11-08
-# Modified: 2026-11-18
+# Modified: 2026-12-02
 # Version: 1.8.0
 # Category: trigger/tests
 #
@@ -366,7 +366,7 @@ def ci_lane(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> SimpleNamespace:
         if verb == "run" and args[2] == "view":
             return 0, lane.logs.get(args[3], "")
         if verb == "remote":
-            return 0, "origin  https://github.com/AIOSAI/AIPass.git (fetch)"
+            return 0, "origin  https://github.com/AIOSAI/aipass-playground.git (fetch)"
         if verb == "diff":
             return 0, "diff --git a/x b/x\n+cure"
         return lane.cure_answer

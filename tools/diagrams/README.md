@@ -55,5 +55,5 @@ The build refuses a spec that names an unknown icon, node id, kind or key, or wh
 Reference the PNG by its absolute raw URL on `main`, so it renders on GitHub and on PyPI alike:
 
 ```markdown
-![How it works](https://raw.githubusercontent.com/AIOSAI/AIPass/main/assets/diagrams/how_it_works.png)
+![How it works](https://raw.githubusercontent.com/AIOSAI/aipass-playground/main/assets/diagrams/how_it_works.png)
 ```

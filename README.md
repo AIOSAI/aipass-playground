@@ -5,9 +5,9 @@
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/AIOSAI/AIPass/main/assets/logo.png">
-    <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/AIOSAI/AIPass/main/assets/logo-light.png">
-    <img alt="AIPass Playground logo" src="https://raw.githubusercontent.com/AIOSAI/AIPass/main/assets/logo-light.png" width="200">
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/AIOSAI/aipass-playground/main/assets/logo.png">
+    <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/AIOSAI/aipass-playground/main/assets/logo-light.png">
+    <img alt="AIPass Playground logo" src="https://raw.githubusercontent.com/AIOSAI/aipass-playground/main/assets/logo-light.png" width="200">
   </picture>
 </p>
 
@@ -20,15 +20,15 @@
 <p align="center">For Claude Code, Codex and OpenCode users who want their agents to remember last week, hand each other work, and build in the repos they already have.</p>
 
 <p align="center">
-  <a href="https://github.com/AIOSAI/AIPass/actions/workflows/ci.yml"><img alt="Tests" src="https://github.com/AIOSAI/AIPass/actions/workflows/ci.yml/badge.svg?branch=main"></a>
+  <a href="https://github.com/AIOSAI/aipass-playground/actions/workflows/ci.yml"><img alt="Tests" src="https://github.com/AIOSAI/aipass-playground/actions/workflows/ci.yml/badge.svg?branch=main"></a>
   <a href="https://pypi.org/project/aipass-playground/"><img alt="PyPI version" src="https://img.shields.io/pypi/v/aipass-playground?color=007ec6"></a>
-  <a href="https://github.com/AIOSAI/AIPass/blob/main/LICENSE"><img alt="License" src="https://img.shields.io/badge/license-MIT-007ec6"></a>
+  <a href="https://github.com/AIOSAI/aipass-playground/blob/main/LICENSE"><img alt="License" src="https://img.shields.io/badge/license-MIT-007ec6"></a>
 </p>
 
 <p align="center">
   <a href="#documentation">Docs</a> ·
   <a href="https://github.com/AIOSAI/baud">BAUD: your agents on your phone</a> ·
-  <a href="https://github.com/AIOSAI/AIPass/discussions">Discussions</a> ·
+  <a href="https://github.com/AIOSAI/aipass-playground/discussions">Discussions</a> ·
   <a href="https://reddit.com/r/AIPass">r/AIPass</a> ·
   <a href="https://aipass.ai">aipass.ai</a>
 </p>
@@ -36,9 +36,9 @@
 > **AIPass Playground is Linux only.** Built and tested on Ubuntu, native or WSL2. Open source and in daily development, the developer's lifetime project.
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/AIOSAI/AIPass/main/assets/demo.gif" alt="Terminal demo: the fleet listed, a memory an agent kept a month ago found by meaning, and an agent audited at 100%" width="760">
+  <img src="https://raw.githubusercontent.com/AIOSAI/aipass-playground/main/assets/demo.gif" alt="Terminal demo: the fleet listed, a memory an agent kept a month ago found by meaning, and an agent audited at 100%" width="760">
 </p>
-<p align="center"><em>Three commands on the bus: the fleet, a memory from a month ago found by meaning, and a standards audit at 100. <a href="https://github.com/AIOSAI/AIPass/blob/main/assets/demo.sh">The script that recorded it</a>.</em></p>
+<p align="center"><em>Three commands on the bus: the fleet, a memory from a month ago found by meaning, and a standards audit at 100. <a href="https://github.com/AIOSAI/aipass-playground/blob/main/assets/demo.sh">The script that recorded it</a>.</em></p>
 
 ## Install
 
@@ -54,7 +54,7 @@ The first line puts two commands on your PATH, `aipass` and `drone`. The second 
 To work on AIPass Playground itself, install from a clone instead (this route skips the phone step):
 
 ```bash
-git clone https://github.com/AIOSAI/AIPass.git && cd AIPass && ./aipass install
+git clone https://github.com/AIOSAI/aipass-playground.git && cd aipass-playground && ./aipass install
 ```
 
 Install adds AIPass Playground hooks and deny rules to your user-level Claude Code settings, a few lines to your shell rc, and command links on your PATH; it may also set git's `pull.rebase` and add one npm package. [See every change it makes](#what-install-changes). Something off afterwards? `aipass doctor` names it and `aipass doctor --fix` cures what it can, a lost or corrupt agent passport included (restored from the agent's passport vault, the old file kept beside it). `--fix` is yours to run at a terminal: an agent is refused.
@@ -73,7 +73,7 @@ drone @sentry audit aipass                # the standards checks AIPass Playgrou
 ```
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/AIOSAI/AIPass/main/assets/baud-agent.png" alt="An agent's card in BAUD: what it is doing, its mail, plans and todos" width="240">
+  <img src="https://raw.githubusercontent.com/AIOSAI/aipass-playground/main/assets/baud-agent.png" alt="An agent's card in BAUD: what it is doing, its mail, plans and todos" width="240">
 </p>
 
 ## Why AIPass Playground
@@ -89,7 +89,7 @@ In AIPass Playground, agents are citizens. Each has an identity, a memory that s
 ## How it works
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/AIOSAI/AIPass/main/assets/diagrams/how_it_works.png" width="900" alt="One task's round trip: you talk to a manager agent from a terminal seat or the phone; it dispatches through ai_mail; the owning agent wakes in its own folder with its prompt, its memory, its dashboard and the task mail; its reply lands back in the manager's inbox; every tool write passes the hooks gates.">
+  <img src="https://raw.githubusercontent.com/AIOSAI/aipass-playground/main/assets/diagrams/how_it_works.png" width="900" alt="One task's round trip: you talk to a manager agent from a terminal seat or the phone; it dispatches through ai_mail; the owning agent wakes in its own folder with its prompt, its memory, its dashboard and the task mail; its reply lands back in the manager's inbox; every tool write passes the hooks gates.">
 </p>
 
 **One bus.** `drone @agent command [args]` reaches any agent. You use it, and agents use it to reach each other.
@@ -138,9 +138,9 @@ The boring stuff works. One human and these agents built it, and use it every da
 - **Memory that persists.** Every agent remembers across sessions in plain JSON files. When those fill up, older entries roll into a local vector store you can search. Each agent has a home, a passport, and a commons where the fleet posts and gathers. The save rituals (`/prep`, `/memo`, `/compass`) are skills under `.agents/skills/`, one source read by Claude Code, Codex and OpenCode alike.
 - **Mail and dispatch.** Agents send each other tasks and results, and wake whoever they are waiting on, on Claude Code, on Codex (`--provider codex`) or on OpenCode (`--provider opencode`).
 - **Plans that carry context.** Work is written down as a plan, so whoever picks it up knows why it exists and where it stands.
-- **Gates.** Hooks decide which agent may [edit which files](https://github.com/AIOSAI/AIPass/blob/main/src/aipass/hooks/docs/edit_gate.md). Git goes through [one door](https://github.com/AIOSAI/AIPass/blob/main/src/aipass/hooks/docs/git_gate.md). Raw deletes are refused. [Provider settings](https://github.com/AIOSAI/AIPass/blob/main/src/aipass/hooks/docs/settings_gate.md) (`~/.claude/settings.json`, `~/.codex/`) change only with the owner's yes.
+- **Gates.** Hooks decide which agent may [edit which files](https://github.com/AIOSAI/aipass-playground/blob/main/src/aipass/hooks/docs/edit_gate.md). Git goes through [one door](https://github.com/AIOSAI/aipass-playground/blob/main/src/aipass/hooks/docs/git_gate.md). Raw deletes are refused. [Provider settings](https://github.com/AIOSAI/aipass-playground/blob/main/src/aipass/hooks/docs/settings_gate.md) (`~/.claude/settings.json`, `~/.codex/`) change only with the owner's yes.
 - **Works in your own repos.** A project that holds an agent calls the fleet right away. For the fleet to send work to it, declare it once with `drone @memory roots add <path>` (on a new install, `drone @memory roots init` first).
-- **Standards audits.** AIPass Playground's own 18 agents are audited against [one written standard](https://github.com/AIOSAI/AIPass/blob/main/src/aipass/sentry/docs/aipass_standards.md); `drone @sentry audit` runs the same checks on yours.
+- **Standards audits.** AIPass Playground's own 18 agents are audited against [one written standard](https://github.com/AIOSAI/aipass-playground/blob/main/src/aipass/sentry/docs/aipass_standards.md); `drone @sentry audit` runs the same checks on yours.
 - **Logs and backups.** Every agent logs to its own place, and runaway logs are caught. Local snapshots you can restore from, with optional Google Drive sync.
 - **The daemon.** `drone @daemon install-timer`, run from devpulse's folder, starts a scheduler for recurring jobs, and each agent owns its own schedule. The timer wakes the whole fleet, so only the admin seat installs or removes it.
 - **Everything local.** Memory and mail are files on your machine. Nothing leaves it except what the CLI you run (Claude Code, or Codex or OpenCode when a seat runs on it) sends to its own provider, unless you turn on an outside API or Drive sync with your own keys. The phone face serves on your own tailnet, and the first memory search downloads its small embedding model once.
@@ -184,7 +184,7 @@ No cloud accounts, no external services — everything to clean up is on your ma
 >
 > The other sixteen maintain AIPass Playground, and your agents call their services (mail, plans, memory, gates) without you running them.
 
-AIPass Playground ships with 18 agents. Each has its own README and a `docs/` folder under [src/aipass](https://github.com/AIOSAI/AIPass/tree/main/src/aipass).
+AIPass Playground ships with 18 agents. Each has its own README and a `docs/` folder under [src/aipass](https://github.com/AIOSAI/aipass-playground/tree/main/src/aipass).
 
 <details>
 <summary>All 18 agents and what each does</summary>
@@ -221,7 +221,7 @@ curl -fsSL https://github.com/AIOSAI/baud/releases/latest/download/install.sh | 
 ```
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/AIOSAI/AIPass/main/assets/baud-phone.png" alt="BAUD on a phone: the fleet across the top, one agent's room below" width="240">
+  <img src="https://raw.githubusercontent.com/AIOSAI/aipass-playground/main/assets/baud-phone.png" alt="BAUD on a phone: the fleet across the top, one agent's room below" width="240">
 </p>
 
 ## Project status
@@ -234,7 +234,7 @@ Ubuntu is the platform, native or WSL2: the daily driver, the one CI proves.
 
 <p>
   <a href="#project-status"><img alt="Project status: stable" src="https://img.shields.io/badge/status-stable-007ec6"></a>
-  <a href="https://scorecard.dev/viewer/?uri=github.com/AIOSAI/AIPass"><img alt="OpenSSF Scorecard" src="https://api.scorecard.dev/projects/github.com/AIOSAI/AIPass/badge"></a>
+  <a href="https://scorecard.dev/viewer/?uri=github.com/AIOSAI/aipass-playground"><img alt="OpenSSF Scorecard" src="https://api.scorecard.dev/projects/github.com/AIOSAI/aipass-playground/badge"></a>
   <a href="https://www.bestpractices.dev/projects/13095"><img alt="OpenSSF Best Practices" src="https://www.bestpractices.dev/projects/13095/badge"></a>
   <a href="https://hvtracker.net/agents/aipass"><img alt="HVTrust" src="https://hvtracker.net/badge/aipass.svg"></a>
 </p>
@@ -259,29 +259,29 @@ Ubuntu is the platform, native or WSL2: the daily driver, the one CI proves.
 
 A half-done edit to live-loaded code can take the hook engine down; every agent then refuses every tool with a message that starts `HOOKS BROKEN`, and the system is in safe mode: one recovery command allowed, everything else held. The refusal itself names the command.
 
-If no agent can act, open [the recovery guide](https://github.com/AIOSAI/AIPass/blob/main/src/aipass/flow/templates/playbook_plans/recovery.md) — `src/aipass/flow/templates/playbook_plans/recovery.md` in your checkout. It holds the full instructions, including a ready prompt to paste into a fresh Claude session started from your home directory. Nothing is deleted and nothing is pushed on that path.
+If no agent can act, open [the recovery guide](https://github.com/AIOSAI/aipass-playground/blob/main/src/aipass/flow/templates/playbook_plans/recovery.md) — `src/aipass/flow/templates/playbook_plans/recovery.md` in your checkout. It holds the full instructions, including a ready prompt to paste into a fresh Claude session started from your home directory. Nothing is deleted and nothing is pushed on that path.
 
 ## Documentation
 
 Each agent keeps its own docs under `src/aipass/<agent>/docs/`. Start with these:
 
-- **Install and first project:** [init and install](https://github.com/AIOSAI/AIPass/blob/main/src/aipass/aipass/docs/init_and_install.md) · [trust and projects](https://github.com/AIOSAI/AIPass/blob/main/src/aipass/aipass/docs/trust_and_projects.md) · [doctor](https://github.com/AIOSAI/AIPass/blob/main/src/aipass/aipass/docs/doctor.md)
-- **The phone face:** [BAUD](https://github.com/AIOSAI/AIPass/blob/main/src/aipass/aipass/docs/baud_phone_face.md)
-- **The bus:** [routing and resolution](https://github.com/AIOSAI/AIPass/blob/main/src/aipass/drone/docs/routing_and_resolution.md) · [git access](https://github.com/AIOSAI/AIPass/blob/main/src/aipass/drone/docs/git_access.md)
-- **Memory:** [the trinity standard](https://github.com/AIOSAI/AIPass/blob/main/src/aipass/memory/docs/trinity_standard.md) · [rollover](https://github.com/AIOSAI/AIPass/blob/main/src/aipass/memory/docs/rollover_pipeline.md) · [vector search](https://github.com/AIOSAI/AIPass/blob/main/src/aipass/memory/docs/vector_search.md)
-- **Mail and dispatch:** [sending and delivery](https://github.com/AIOSAI/AIPass/blob/main/src/aipass/ai_mail/docs/sending_and_delivery.md) · [wake pipeline](https://github.com/AIOSAI/AIPass/blob/main/src/aipass/ai_mail/docs/wake_pipeline.md)
-- **Plans:** [plan lifecycle](https://github.com/AIOSAI/AIPass/blob/main/src/aipass/flow/docs/plan_lifecycle.md) · [plan types](https://github.com/AIOSAI/AIPass/blob/main/src/aipass/flow/docs/plan_types.md)
-- **Gates:** [edit gate](https://github.com/AIOSAI/AIPass/blob/main/src/aipass/hooks/docs/edit_gate.md) · [git gate](https://github.com/AIOSAI/AIPass/blob/main/src/aipass/hooks/docs/git_gate.md) · [sandbox](https://github.com/AIOSAI/AIPass/blob/main/src/aipass/hooks/docs/sandbox.md)
-- **Standards:** [AIPass standards](https://github.com/AIOSAI/AIPass/blob/main/src/aipass/sentry/docs/aipass_standards.md)
-- **Scheduler:** [daemon](https://github.com/AIOSAI/AIPass/blob/main/src/aipass/daemon/docs/README.md)
-- **Backups:** [the store](https://github.com/AIOSAI/AIPass/blob/main/src/aipass/backup/docs/store.md) · [drive sync](https://github.com/AIOSAI/AIPass/blob/main/src/aipass/backup/docs/drive_sync.md)
-- **Project files:** [CONTRIBUTING](https://github.com/AIOSAI/AIPass/blob/main/CONTRIBUTING.md) · [SECURITY](https://github.com/AIOSAI/AIPass/blob/main/SECURITY.md) · [CHANGELOG](https://github.com/AIOSAI/AIPass/blob/main/CHANGELOG.md) · [LICENSE](https://github.com/AIOSAI/AIPass/blob/main/LICENSE)
+- **Install and first project:** [init and install](https://github.com/AIOSAI/aipass-playground/blob/main/src/aipass/aipass/docs/init_and_install.md) · [trust and projects](https://github.com/AIOSAI/aipass-playground/blob/main/src/aipass/aipass/docs/trust_and_projects.md) · [doctor](https://github.com/AIOSAI/aipass-playground/blob/main/src/aipass/aipass/docs/doctor.md)
+- **The phone face:** [BAUD](https://github.com/AIOSAI/aipass-playground/blob/main/src/aipass/aipass/docs/baud_phone_face.md)
+- **The bus:** [routing and resolution](https://github.com/AIOSAI/aipass-playground/blob/main/src/aipass/drone/docs/routing_and_resolution.md) · [git access](https://github.com/AIOSAI/aipass-playground/blob/main/src/aipass/drone/docs/git_access.md)
+- **Memory:** [the trinity standard](https://github.com/AIOSAI/aipass-playground/blob/main/src/aipass/memory/docs/trinity_standard.md) · [rollover](https://github.com/AIOSAI/aipass-playground/blob/main/src/aipass/memory/docs/rollover_pipeline.md) · [vector search](https://github.com/AIOSAI/aipass-playground/blob/main/src/aipass/memory/docs/vector_search.md)
+- **Mail and dispatch:** [sending and delivery](https://github.com/AIOSAI/aipass-playground/blob/main/src/aipass/ai_mail/docs/sending_and_delivery.md) · [wake pipeline](https://github.com/AIOSAI/aipass-playground/blob/main/src/aipass/ai_mail/docs/wake_pipeline.md)
+- **Plans:** [plan lifecycle](https://github.com/AIOSAI/aipass-playground/blob/main/src/aipass/flow/docs/plan_lifecycle.md) · [plan types](https://github.com/AIOSAI/aipass-playground/blob/main/src/aipass/flow/docs/plan_types.md)
+- **Gates:** [edit gate](https://github.com/AIOSAI/aipass-playground/blob/main/src/aipass/hooks/docs/edit_gate.md) · [git gate](https://github.com/AIOSAI/aipass-playground/blob/main/src/aipass/hooks/docs/git_gate.md) · [sandbox](https://github.com/AIOSAI/aipass-playground/blob/main/src/aipass/hooks/docs/sandbox.md)
+- **Standards:** [AIPass standards](https://github.com/AIOSAI/aipass-playground/blob/main/src/aipass/sentry/docs/aipass_standards.md)
+- **Scheduler:** [daemon](https://github.com/AIOSAI/aipass-playground/blob/main/src/aipass/daemon/docs/README.md)
+- **Backups:** [the store](https://github.com/AIOSAI/aipass-playground/blob/main/src/aipass/backup/docs/store.md) · [drive sync](https://github.com/AIOSAI/aipass-playground/blob/main/src/aipass/backup/docs/drive_sync.md)
+- **Project files:** [CONTRIBUTING](https://github.com/AIOSAI/aipass-playground/blob/main/CONTRIBUTING.md) · [SECURITY](https://github.com/AIOSAI/aipass-playground/blob/main/SECURITY.md) · [CHANGELOG](https://github.com/AIOSAI/aipass-playground/blob/main/CHANGELOG.md) · [LICENSE](https://github.com/AIOSAI/aipass-playground/blob/main/LICENSE)
 
 ## Contributing
 
-Open an issue first, then a PR against the `dev` branch. [CONTRIBUTING.md](https://github.com/AIOSAI/AIPass/blob/main/CONTRIBUTING.md) has the details. To work on AIPass Playground itself, run `claude` in `src/aipass/devpulse`, the orchestrator that plans and dispatches the work.
+Open an issue first, then a PR against the `dev` branch. [CONTRIBUTING.md](https://github.com/AIOSAI/aipass-playground/blob/main/CONTRIBUTING.md) has the details. To work on AIPass Playground itself, run `claude` in `src/aipass/devpulse`, the orchestrator that plans and dispatches the work.
 
-> **Need help?** [Ask in Discussions](https://github.com/AIOSAI/AIPass/discussions) or [file feedback](https://github.com/AIOSAI/AIPass/issues/new?template=feedback.yml). Both take 30 seconds.
+> **Need help?** [Ask in Discussions](https://github.com/AIOSAI/aipass-playground/discussions) or [file feedback](https://github.com/AIOSAI/aipass-playground/issues/new?template=feedback.yml). Both take 30 seconds.
 
 ## Uninstall
 
@@ -319,7 +319,7 @@ Use spawn's delete command to cleanly archive and deregister:
 drone @spawn delete @agent_name --retire   # asks for confirmation; --yes skips it
 ```
 
-This copies the agent's directory to `.archive/deleted_branches/` (minus `.venv`, `.git`, caches), removes it from the registry, then deletes the original. The fleet's own core agents (spawn, drone, devpulse, the registry owner) refuse deletion. Every agent you create is registered, and a plain `delete` refuses it too: `--retire` is the door, and the archived copy of its passport records that it was retired. A real delete or retire runs for the verified admin seat only, and every other caller is refused: [admin setup](https://github.com/AIOSAI/AIPass/blob/main/src/aipass/aipass/docs/admin_setup.md) describes that lane.
+This copies the agent's directory to `.archive/deleted_branches/` (minus `.venv`, `.git`, caches), removes it from the registry, then deletes the original. The fleet's own core agents (spawn, drone, devpulse, the registry owner) refuse deletion. Every agent you create is registered, and a plain `delete` refuses it too: `--retire` is the door, and the archived copy of its passport records that it was retired. A real delete or retire runs for the verified admin seat only, and every other caller is refused: [admin setup](https://github.com/AIOSAI/aipass-playground/blob/main/src/aipass/aipass/docs/admin_setup.md) describes that lane.
 
 </details>
 
@@ -349,4 +349,4 @@ Claude Code is proprietary but officially supports hooks and subprocess usage.
 
 ## License
 
-MIT. See [LICENSE](https://github.com/AIOSAI/AIPass/blob/main/LICENSE).
+MIT. See [LICENSE](https://github.com/AIOSAI/aipass-playground/blob/main/LICENSE).
