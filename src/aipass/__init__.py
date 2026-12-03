@@ -3,4 +3,4 @@
 git clone + ./setup.sh — https://github.com/AIOSAI/aipass-playground
 """
 
-__version__ = "0.1.0"
+__version__ = "0.1.1"

@@ -214,7 +214,7 @@
       "commands": {
         "memo.md": ".claude/templates/memo.md"
       },
-      "pinned_version": "2.1.333"
+      "pinned_version": "2.1.335"
     },
     "codex": {
       "hooks": [

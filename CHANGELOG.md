@@ -9,7 +9,11 @@ PyPI version — not the changelog header.
 
 ---
 
-## [Unreleased]
+## [2026-12-03] — v0.1.1: every address says aipass-playground, the culture file is off, the master check reads a full path
+
+### Fixed
+
+- **flow: the dev master check takes a full path for the contents source** (2026-12-03). `master_check.sh` read the contents page's source file only relative to the plans' folder; a Contents row naming a full path made it report that no source exists, which switched off its test that every linked page is on the contents page. A path that exists as written is used as it is; a relative one is still read from the plans' folder.
 
 ### Changed
 
