@@ -83,9 +83,10 @@ checks() {
 
   # 6. Every page the plans link is on the contents page (the first row of Living views names its source)
   C=$(grep -m1 '^| Contents' "$M" | grep -oE '`[^`]+\.html`' | tr -d '`')
-  if [ -n "$C" ] && [ -f "$D/$C" ]; then
+  [ -n "$C" ] && [ ! -f "$C" ] && C="$D/$C"   # the source may sit outside the plans' folder, as a full path
+  if [ -n "$C" ] && [ -f "$C" ]; then
     grep -hv '^| Contents' "$M" "${S[@]}" | grep -oE 'artifact/[A-Za-z0-9]{22}' | sort -u |
-      grep -vxFf <(grep -oE 'artifact/[A-Za-z0-9]{22}' "$D/$C" | sort -u) | sed 's/^/FAIL not on the contents page: /'
+      grep -vxFf <(grep -oE 'artifact/[A-Za-z0-9]{22}' "$C" | sort -u) | sed 's/^/FAIL not on the contents page: /'
   elif grep -q 'artifact/' "$M"; then
     echo "FAIL pages are linked but no Contents row names a source that exists"
   fi
