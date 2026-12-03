@@ -65,7 +65,8 @@ detached HEAD by name.
 configured upstream, or, when none is configured (a branch created locally never gets
 `branch.<name>.remote`), `origin/<branch>` compared by name, which the stand line marks
 `(by name; none configured)`. `.git/config` is never written. A branch with neither is refused by
-name.
+name. A branch with no commit yet (a folder made by `init --repo` whose origin was first filled on
+GitHub) stands ahead 0 and behind every upstream commit, so `sync` puts it on the upstream.
 
 **`merge-upstream` is the cure for diverged.** A project's branch diverges as a matter of course
 when PRs are merged on GitHub while this seat commits locally. It refuses a tracked change first, with sync's words, then fetches. Behind only, it

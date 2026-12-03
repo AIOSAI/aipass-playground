@@ -1,9 +1,9 @@
 # =================== AIPass ====================
 # Name: repo_door.py
 # Description: The external-repo door — git verbs in another repo, admin seat only, every use recorded
-# Version: 1.13.1
+# Version: 1.13.2
 # Created: 2026-09-13
-# Modified: 2026-11-26
+# Modified: 2026-12-03
 # =============================================
 
 """The external-repo door: ``drone @git <verb> --repo <path>``.
@@ -460,6 +460,9 @@ def _fetch_standing(repo_root: Path, verb: str) -> Standing:
         if twin.returncode != 0:
             raise _DoorRefusal(REFUSE_NO_UPSTREAM.format(verb=verb, branch=name, repo=repo_root, fetched=_REMOTE))
         upstream_name, note = f"{_REMOTE}/{name}", BY_NAME_NOTE
+    # A branch with no commit yet (init, then origin filled on GitHub) has no HEAD to range from.
+    if _run_git(repo_root, "rev-parse", "--verify", "-q", "HEAD").returncode != 0:
+        return Standing(name, upstream_name, [], _commit_lines(repo_root, upstream_name), note)
     return Standing(
         name,
         upstream_name,

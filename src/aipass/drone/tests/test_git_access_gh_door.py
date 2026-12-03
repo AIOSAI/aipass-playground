@@ -1,9 +1,9 @@
 # =================== AIPass ====================
 # Name: test_git_access_gh_door.py
 # Description: Tests for the gh passthrough verbs, release edit, restore and the external-repo door (--repo)
-# Version: 1.9.3
+# Version: 1.9.4
 # Created: 2026-10-08
-# Modified: 2026-12-02
+# Modified: 2026-12-03
 # =============================================
 
 """Tests for apps/handlers/git/repo_door.py, the gh verbs and release edit of apps/modules/git_module.py."""
@@ -594,6 +594,24 @@ class TestRepoDoorFetchAndSync:
 
         assert result["exit_code"] == 0
         assert _git(ext, "rev-parse", "HEAD") == remote
+
+    def test_an_unborn_branch_counts_all_of_origin_behind_and_sync_lands_on_it(
+        self, door_world: dict[str, Path]
+    ) -> None:
+        """A repo made by init whose origin was filled on GitHub first: no local commit, so no HEAD to range from."""
+        fresh = door_world["root"] / "projects" / "fresh"
+        fresh.mkdir()
+        _git(fresh, "init", "-q", "-b", "main")
+        _git(fresh, "remote", "add", "origin", str(door_world["origin"]))
+
+        with patch(f"{_RAIL}.is_verified_admin_caller", return_value=True):
+            fetched = handle_command("fetch", ["--repo", "projects/fresh"])
+            synced = handle_command("sync", ["--repo", "projects/fresh"])
+
+        assert fetched["exit_code"] == 0 and "ahead 0, behind 1" in fetched["stdout"]
+        assert synced["exit_code"] == 0, synced["stderr"]
+        assert _git(fresh, "rev-parse", "HEAD") == _git(door_world["ext"], "rev-parse", "HEAD")
+        assert (fresh / "README.md").read_text(encoding="utf-8") == "ext\n"
 
     def test_a_branch_with_neither_an_upstream_nor_an_origin_twin_is_refused_by_name(
         self, door_world: dict[str, Path]
