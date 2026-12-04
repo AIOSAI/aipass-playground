@@ -1,9 +1,9 @@
 # =================== AIPass ====================
 # Name: conftest.py
 # Description: Shared fixtures for the drone suite
-# Version: 1.5.0
+# Version: 1.6.0
 # Created: 2026-03-05
-# Modified: 2026-12-02
+# Modified: 2026-12-03
 # =============================================
 
 """Shared pytest fixtures for drone tests."""
@@ -394,3 +394,96 @@ def rail_answers(monkeypatch, verdict):
 def logged_lines(method) -> list[str]:
     """Every call of one patched prax method, rendered as the logger renders it."""
     return [call.args[0] % tuple(call.args[1:]) for call in method.call_args_list]
+
+
+# The external-repo door's git worlds, shared by tests/test_git_access_gh_door.py.
+def door_git(cwd: Path, *argv: str) -> str:
+    """Run git in *cwd* for fixture setup and read-back; raises on failure."""
+    return subprocess.run(
+        ["git", *argv], cwd=str(cwd), capture_output=True, text=True, encoding="utf-8", check=True
+    ).stdout.strip()
+
+
+@pytest.fixture()
+def door_world(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, Path]:
+    """An AIPass-shaped root with a devpulse seat, and an external repo with its own origin.
+
+    Git runs with no host config, a fixed identity, and a ceiling at tmp_path, so
+    no repository above the sandbox can answer for a directory inside it. The
+    caller env is cleared: this suite runs inside agent sessions whose
+    AIPASS_BRANCH_NAME would otherwise decide who the door sees.
+    """
+    empty_config = tmp_path / "gitconfig"
+    empty_config.write_text("", encoding="utf-8")
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(empty_config))
+    monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
+    monkeypatch.setenv("GIT_CEILING_DIRECTORIES", os.pathsep.join(sorted({str(tmp_path), str(tmp_path.resolve())})))
+    for name in ("GIT_AUTHOR_NAME", "GIT_COMMITTER_NAME"):
+        monkeypatch.setenv(name, "Door Test")
+    for name in ("GIT_AUTHOR_EMAIL", "GIT_COMMITTER_EMAIL"):
+        monkeypatch.setenv(name, "door@test.invalid")
+    for name in ("AIPASS_BRANCH_NAME", "AIPASS_CALLER_CWD", "AIPASS_CALLER_BRANCH", "AIPASS_CALLER_IDENTITY_SOURCE"):
+        monkeypatch.delenv(name, raising=False)
+
+    root = tmp_path / "aipass"
+    seat = make_owner_project(root, branch_dir=root / "src" / "aipass" / "devpulse")
+    ext = root / "projects" / "ext"
+    ext.mkdir(parents=True)
+    door_git(ext, "init", "-q", "-b", "main")
+    (ext / "README.md").write_text("ext\n", encoding="utf-8")
+    door_git(ext, "add", "README.md")
+    door_git(ext, "commit", "-q", "-m", "seed")
+    origin = tmp_path / "origin.git"
+    door_git(tmp_path, "init", "-q", "--bare", str(origin))
+    door_git(ext, "remote", "add", "origin", str(origin))
+    door_git(ext, "push", "-q", "origin", "main")
+    monkeypatch.chdir(seat)
+    return {"root": root, "seat": seat, "ext": ext, "origin": origin}
+
+
+def remote_commit(world: dict[str, Path], name: str) -> str:
+    """Land one commit on origin's main from a second clone, as another machine would; return its sha."""
+    other = world["origin"].parent / "other"
+    if not other.exists():
+        door_git(other.parent, "clone", "-q", "-b", "main", str(world["origin"]), str(other))
+    (other / name).write_text(f"{name}\n", encoding="utf-8")
+    door_git(other, "add", name)
+    door_git(other, "commit", "-q", "-m", f"remote {name}")
+    door_git(other, "push", "-q", "origin", "main")
+    return door_git(other, "rev-parse", "HEAD")
+
+
+def local_commit(ext: Path, name: str) -> str:
+    """One commit in the door's repo that origin does not have; return its sha."""
+    (ext / name).write_text(f"{name}\n", encoding="utf-8")
+    door_git(ext, "add", name)
+    door_git(ext, "commit", "-q", "-m", f"local {name}")
+    return door_git(ext, "rev-parse", "HEAD")
+
+
+def unrelated_world(world: dict[str, Path], *, clash: bool) -> tuple[Path, str]:
+    """A repo made by init with one commit, origin a GitHub repo made with its own first commit; its sha."""
+    remote, made = world["origin"].parent / "gh.git", world["origin"].parent / "gh_made"
+    door_git(remote.parent, "init", "-q", "--bare", str(remote))
+    door_git(remote.parent, "init", "-q", "-b", "main", str(made))
+    for name in (".gitignore", "README.md") if clash else (".gitignore",):
+        (made / name).write_text(f"github {name}\n", encoding="utf-8")
+    door_git(made, "add", ".")
+    door_git(made, "commit", "-q", "-m", "Initial commit")
+    door_git(made, "push", "-q", str(remote), "main")
+    joined = world["root"] / "projects" / "joined"
+    joined.mkdir()
+    door_git(joined, "init", "-q", "-b", "main")
+    for name in ("pyproject.toml", "README.md"):
+        (joined / name).write_text(f"local {name}\n", encoding="utf-8")
+    door_git(joined, "add", ".")
+    door_git(joined, "commit", "-q", "-m", "local start")
+    door_git(joined, "remote", "add", "origin", str(remote))
+    return joined, door_git(made, "rev-parse", "HEAD")
+
+
+@pytest.fixture()
+def tracked_world(door_world: dict[str, Path]) -> dict[str, Path]:
+    """door_world with ext's main tracking origin/main, as a clone made by `git clone` would."""
+    door_git(door_world["ext"], "branch", "-q", "--set-upstream-to=origin/main", "main")
+    return door_world

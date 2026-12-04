@@ -1,7 +1,7 @@
 # =================== AIPass ====================
 # Name: test_git_access_gh_door.py
 # Description: Tests for the gh passthrough verbs, release edit, restore and the external-repo door (--repo)
-# Version: 1.9.4
+# Version: 1.10.0
 # Created: 2026-10-08
 # Modified: 2026-12-03
 # =============================================
@@ -27,6 +27,10 @@ from aipass.drone.apps.handlers.git import release_handler, repo_door, restore_h
 from aipass.drone.apps.modules.git_module import get_help, get_introspective, handle_command
 
 from .conftest import GITHUB_SLUG, chore_ledger, github_stand_in, make_owner_project
+from .conftest import door_git as _git
+from .conftest import local_commit as _local_commit
+from .conftest import remote_commit as _remote_commit
+from .conftest import unrelated_world as _unrelated_world
 
 
 # ===========================================================================
@@ -182,56 +186,12 @@ class TestGhPassthroughHelp:
 _RAIL = "aipass.ai_mail"
 
 
-def _git(cwd: Path, *argv: str) -> str:
-    """Run git in *cwd* for fixture setup and read-back; raises on failure."""
-    return subprocess.run(
-        ["git", *argv], cwd=str(cwd), capture_output=True, text=True, encoding="utf-8", check=True
-    ).stdout.strip()
-
-
 def _ledger(tmp_path: Path) -> list[dict]:
     """The door's records, read from beside this test's isolated deletion log."""
     path = tmp_path / "git_repo_door.jsonl"
     if not path.exists():
         return []
     return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
-
-
-@pytest.fixture()
-def door_world(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, Path]:
-    """An AIPass-shaped root with a devpulse seat, and an external repo with its own origin.
-
-    Git runs with no host config, a fixed identity, and a ceiling at tmp_path, so
-    no repository above the sandbox can answer for a directory inside it. The
-    caller env is cleared: this suite runs inside agent sessions whose
-    AIPASS_BRANCH_NAME would otherwise decide who the door sees.
-    """
-    empty_config = tmp_path / "gitconfig"
-    empty_config.write_text("", encoding="utf-8")
-    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(empty_config))
-    monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
-    monkeypatch.setenv("GIT_CEILING_DIRECTORIES", os.pathsep.join(sorted({str(tmp_path), str(tmp_path.resolve())})))
-    for name in ("GIT_AUTHOR_NAME", "GIT_COMMITTER_NAME"):
-        monkeypatch.setenv(name, "Door Test")
-    for name in ("GIT_AUTHOR_EMAIL", "GIT_COMMITTER_EMAIL"):
-        monkeypatch.setenv(name, "door@test.invalid")
-    for name in ("AIPASS_BRANCH_NAME", "AIPASS_CALLER_CWD", "AIPASS_CALLER_BRANCH", "AIPASS_CALLER_IDENTITY_SOURCE"):
-        monkeypatch.delenv(name, raising=False)
-
-    root = tmp_path / "aipass"
-    seat = make_owner_project(root, branch_dir=root / "src" / "aipass" / "devpulse")
-    ext = root / "projects" / "ext"
-    ext.mkdir(parents=True)
-    _git(ext, "init", "-q", "-b", "main")
-    (ext / "README.md").write_text("ext\n", encoding="utf-8")
-    _git(ext, "add", "README.md")
-    _git(ext, "commit", "-q", "-m", "seed")
-    origin = tmp_path / "origin.git"
-    _git(tmp_path, "init", "-q", "--bare", str(origin))
-    _git(ext, "remote", "add", "origin", str(origin))
-    _git(ext, "push", "-q", "origin", "main")
-    monkeypatch.chdir(seat)
-    return {"root": root, "seat": seat, "ext": ext, "origin": origin}
 
 
 class TestRepoDoorRefusals:
@@ -440,33 +400,6 @@ class TestRepoDoorHappyPath:
         assert records[1]["args"] == ["add release workflow", "release.yml"]
 
 
-def _remote_commit(world: dict[str, Path], name: str) -> str:
-    """Land one commit on origin's main from a second clone, as another machine would; return its sha."""
-    other = world["origin"].parent / "other"
-    if not other.exists():
-        _git(other.parent, "clone", "-q", "-b", "main", str(world["origin"]), str(other))
-    (other / name).write_text(f"{name}\n", encoding="utf-8")
-    _git(other, "add", name)
-    _git(other, "commit", "-q", "-m", f"remote {name}")
-    _git(other, "push", "-q", "origin", "main")
-    return _git(other, "rev-parse", "HEAD")
-
-
-def _local_commit(ext: Path, name: str) -> str:
-    """One commit in the door's repo that origin does not have; return its sha."""
-    (ext / name).write_text(f"{name}\n", encoding="utf-8")
-    _git(ext, "add", name)
-    _git(ext, "commit", "-q", "-m", f"local {name}")
-    return _git(ext, "rev-parse", "HEAD")
-
-
-@pytest.fixture()
-def tracked_world(door_world: dict[str, Path]) -> dict[str, Path]:
-    """door_world with ext's main tracking origin/main, as a clone made by `git clone` would."""
-    _git(door_world["ext"], "branch", "-q", "--set-upstream-to=origin/main", "main")
-    return door_world
-
-
 class TestRepoDoorFetchAndSync:
     """fetch shows what the remote has; sync fast-forwards onto it or refuses, never rebasing or merging."""
 
@@ -595,6 +528,51 @@ class TestRepoDoorFetchAndSync:
         assert result["exit_code"] == 0
         assert _git(ext, "rev-parse", "HEAD") == remote
 
+    def test_unrelated_puts_the_local_commit_on_top_of_origins_own_first_commit(
+        self, door_world: dict[str, Path]
+    ) -> None:
+        joined, first = _unrelated_world(door_world, clash=False)
+        local = _git(joined, "rev-parse", "HEAD")
+
+        with patch(f"{_RAIL}.is_verified_admin_caller", return_value=True):
+            synced = handle_command("sync", ["--repo", "projects/joined"])
+            joined_up = handle_command("merge-upstream", ["--repo", "projects/joined", "--unrelated"])
+
+        assert synced["exit_code"] == 1 and "have diverged" in synced["stderr"]
+        assert joined_up["exit_code"] == 0, joined_up["stderr"]
+        assert _git(joined, "log", "--format=%s") == "local start\nInitial commit"
+        assert _git(joined, "rev-parse", "HEAD^") == first and _git(joined, "rev-parse", "HEAD") != local
+        assert sorted(p.name for p in joined.iterdir() if p.name != ".git") == [
+            ".gitignore",
+            "README.md",
+            "pyproject.toml",
+        ]
+        assert _git(joined, "ls-remote", "origin", "main").split()[0] == first
+
+    def test_unrelated_stops_on_a_file_both_sides_hold_with_gits_own_words(self, door_world: dict[str, Path]) -> None:
+        joined, _first = _unrelated_world(door_world, clash=True)
+        local = _git(joined, "rev-parse", "HEAD")
+
+        with patch(f"{_RAIL}.is_verified_admin_caller", return_value=True):
+            result = handle_command("merge-upstream", ["--repo", "projects/joined", "--unrelated"])
+
+        assert result["exit_code"] == 1
+        assert "CONFLICT (add/add)" in result["stderr"] and "README.md" in result["stderr"]
+        assert _git(joined, "rev-parse", "HEAD") == local and _git(joined, "status", "--porcelain") == ""
+        assert not (joined / ".git" / "rebase-merge").exists()
+
+    def test_unrelated_refuses_a_branch_that_shares_history(self, tracked_world: dict[str, Path]) -> None:
+        ext = tracked_world["ext"]
+        _remote_commit(tracked_world, "upstream.txt")
+        local = _local_commit(ext, "here.txt")
+
+        with patch(f"{_RAIL}.is_verified_admin_caller", return_value=True):
+            result = handle_command("merge-upstream", ["--repo", "projects/ext", "--unrelated"])
+
+        expected = repo_door.REFUSE_RELATED.format(branch="main", upstream="origin/main", repo=ext.resolve())
+        assert result == {"stdout": "", "stderr": expected, "exit_code": 1}
+        assert _git(ext, "rev-parse", "HEAD") == local
+
     def test_an_unborn_branch_counts_all_of_origin_behind_and_sync_lands_on_it(
         self, door_world: dict[str, Path]
     ) -> None:
@@ -656,7 +634,10 @@ class TestRepoDoorFetchAndSync:
 
     def test_help_names_fetch_and_sync_on_the_door(self) -> None:
         text = get_help()
-        assert "  fetch | sync  --repo <path>\n  merge-upstream  --repo <path> [--theirs <path> ...]\n" in text
+        assert (
+            "  fetch | sync  --repo <path>\n  merge-upstream  --repo <path> [--theirs <path> ... | --unrelated]\n"
+            in text
+        )
         assert repo_door.REFUSE_THEIRS_NO_PATH in text and repo_door.REFUSE_MERGE_ARGS in text
         assert (
             repo_door.REFUSE_DIVERGED.format(

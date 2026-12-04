@@ -86,6 +86,18 @@ ones `(not in --theirs)`. A listed path that did not conflict is reported as not
 error. Paths are repo-relative: a bare `--theirs`, a leading slash, or a path resolving outside the
 repo is refused before anything is fetched. Nothing is forced and nothing is pushed.
 
+**`--unrelated` joins a local repo to a GitHub repo made with its own first commit.** The two
+histories share no commit, so `sync` refuses them as diverged and a plain merge is refused by git as
+unrelated histories. `drone @git merge-upstream --repo <path> --unrelated` refuses a tracked change,
+fetches, and needs commits on both sides; it then checks `git merge-base` and refuses a branch that
+shares history with its upstream (plain `merge-upstream` serves that one). Otherwise it runs
+`git rebase <upstream>`: the local commits are replayed on top of the upstream's, which stay as they
+are, and the answer lists both sides and the new HEAD. Only the local commits get new shas, and they
+were never pushed, so nothing on GitHub is rewritten and the next `push` fast-forwards it. A file both
+sides hold with different content stops the replay: `git rebase --abort` puts the branch back and
+the refusal prints git's own words (`CONFLICT (add/add): ... README.md`). The owner made the remote
+to be joined, so this is the owner's call `sync` names, given for this one shape.
+
 **`tracked` and `untrack` take a file back out of the index**, such as one a catch-all commit swept
 in and a soft reset left staged. Through the door both verbs run the handler they run at home, rooted at the named repo: paths are repo-relative, a tracked file leaves
 the index and stays on disk, every other class is refused by name, and nothing is committed.

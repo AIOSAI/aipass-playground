@@ -1,7 +1,7 @@
 # =================== AIPass ====================
 # Name: repo_door.py
 # Description: The external-repo door — git verbs in another repo, admin seat only, every use recorded
-# Version: 1.13.2
+# Version: 1.14.0
 # Created: 2026-09-13
 # Modified: 2026-12-03
 # =============================================
@@ -103,7 +103,23 @@ REFUSE_CONFLICT = (
     "The merge was aborted and the tree is as it was; resolving is the owner's, by hand. Conflicted:"
 )
 THEIRS_FLAG = "--theirs"
-REFUSE_MERGE_ARGS = "merge-upstream takes only --theirs: drone @git merge-upstream --repo <path> [--theirs <path> ...]"
+REFUSE_MERGE_ARGS = (
+    "merge-upstream takes only --theirs or --unrelated: "
+    "drone @git merge-upstream --repo <path> [--theirs <path> ... | --unrelated]"
+)
+UNRELATED_FLAG = "--unrelated"
+REFUSE_RELATED = (
+    "merge-upstream --unrelated refused: '{branch}' and {upstream} share history in {repo}. "
+    "--unrelated is only for histories with no commit in common; merge-upstream without it merges these."
+)
+REFUSE_NOTHING_TO_JOIN = (
+    "merge-upstream --unrelated refused: '{branch}' in {repo} needs commits of its own and {upstream} "
+    "needs commits too (ahead {ahead}, behind {behind}). Nothing was moved."
+)
+REFUSE_REPLAY = (
+    "merge-upstream --unrelated refused: replaying '{branch}' onto {upstream} in {repo} stopped. "
+    "The rebase was aborted and the branch is as it was. git said:"
+)
 REFUSE_THEIRS_NO_PATH = "--theirs needs at least one repo-relative path: --theirs <path> [<path> ...]"
 REFUSE_THEIRS_OUTSIDE = "--theirs {path} is not a repo-relative path inside {repo}. Name it from the repo root."
 REFUSE_DIVERGED = (
@@ -157,6 +173,9 @@ def help_block() -> str:
         REFUSE_DIVERGED,
         REFUSE_CONFLICT,
         REFUSE_MERGE_ARGS,
+        REFUSE_RELATED,
+        REFUSE_NOTHING_TO_JOIN,
+        REFUSE_REPLAY,
         REFUSE_THEIRS_NO_PATH,
         REFUSE_THEIRS_OUTSIDE,
         REFUSE_RUN_SUB.replace("{sub}", "<sub>"),
@@ -169,7 +188,7 @@ def help_block() -> str:
         "  status | diff [--staged] | show <ref> [path] | log [count] | commit <msg> [--all | files]\n"
         "  | push | tag <name>  --repo <path>\n"
         "  fetch | sync  --repo <path>\n"
-        "  merge-upstream  --repo <path> [--theirs <path> ...]\n"
+        "  merge-upstream  --repo <path> [--theirs <path> ... | --unrelated]\n"
         "  tracked <path ...> | untrack [--recursive] <path ...>  --repo <path>  (paths repo-relative)\n"
         "  init --repo <path>  a new directory outside AIPass becomes a repo on main (init --help)\n"
         "  pr <title> --repo <path>  push the checked-out branch, open its PR to the default branch (pr --help)\n"
@@ -190,6 +209,11 @@ def help_block() -> str:
         "  answer names the paths taken and the new HEAD. Any unlisted conflict aborts as\n"
         "  above. A listed path that did not conflict is reported not needed. Paths are\n"
         "  repo-relative: no leading slash, nothing outside the repo.\n"
+        "  --unrelated: for a branch that shares no commit with its upstream (a local repo\n"
+        "  joined to a GitHub repo made with its own first commit). The local commits are\n"
+        "  replayed on top of the upstream (git rebase), so the upstream's commits stay and\n"
+        "  push then fast-forwards GitHub. Shared history is refused. A file both sides hold\n"
+        "  with different content stops it: the rebase is aborted and git's words printed.\n"
         "  <path> is absolute, or relative to the AIPass root (not your cwd), and must be\n"
         "  that repo's top level. --repo=<path> works too, in any slot.\n"
         "  Checked on EVERY use against @ai_mail's verified-caller rail — the 5-leg admin\n"
@@ -610,6 +634,47 @@ def _not_needed_block(theirs: list[str], taken: list[str]) -> str:
 def _path_block(title: str, paths: list[str]) -> str:
     """A titled list of paths, one per line, indented; empty when there are none."""
     return f"\n{title}:" + "".join(f"\n  {path}" for path in paths) if paths else ""
+
+
+def join_unrelated(repo_root: Path) -> dict:
+    """``merge-upstream --repo --unrelated``: replay a branch's commits on top of an upstream it shares none with.
+
+    Only the local commits are rewritten, and they are not on the remote; the upstream's stay as they are.
+    """
+    try:
+        if _git_out(repo_root, "status", "--porcelain", "--untracked-files=no"):
+            raise _DoorRefusal(REFUSE_DIRTY.format(verb="merge-upstream", repo=repo_root))
+        standing = _fetch_standing(repo_root, "merge-upstream")
+        names = {"branch": standing.branch, "upstream": standing.upstream, "repo": repo_root}
+        if not standing.ahead or not standing.behind:
+            raise _DoorRefusal(
+                REFUSE_NOTHING_TO_JOIN.format(**names, ahead=len(standing.ahead), behind=len(standing.behind))
+            )
+        base = _run_git(repo_root, "merge-base", "HEAD", standing.upstream)
+        if base.returncode == 0:
+            raise _DoorRefusal(REFUSE_RELATED.format(**names))
+        if base.returncode != 1:
+            raise _GitFailed(f"git merge-base failed: {base.stderr.strip()}")
+        replay = _run_git(repo_root, "rebase", standing.upstream)
+        if replay.returncode != 0:
+            abort = _run_git(repo_root, "rebase", "--abort")
+            if abort.returncode != 0:
+                raise _GitFailed(f"git rebase --abort failed after a stop: {abort.stderr.strip()}")
+            raise _DoorRefusal(REFUSE_REPLAY.format(**names) + f"\n{(replay.stdout + replay.stderr).strip()}")
+        head = _git_out(repo_root, "rev-parse", "--short", "HEAD")
+        replayed = _commit_lines(repo_root, f"{standing.upstream}..HEAD")
+    except _DoorRefusal as refusal:
+        return {"stdout": "", "stderr": str(refusal), "exit_code": 1}
+    except _GitFailed as exc:
+        return _door_failure("merge-upstream", repo_root, exc)
+    text = (
+        f"Put '{standing.branch}' on top of {standing.upstream} in {repo_root}: "
+        f"{len(replayed)} local commit(s) replayed, HEAD is now {head}."
+        + _commit_block(f"Kept from {standing.upstream}", standing.behind)
+        + _commit_block("Replayed on top", replayed)
+        + "\nNothing was pushed: push is its own verb (drone @git push --repo <path>), and now fast-forwards."
+    )
+    return {"stdout": text, "stderr": "", "exit_code": 0}
 
 
 def merge_upstream(repo_root: Path, theirs: list[str] | None = None) -> dict:

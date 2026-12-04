@@ -1,9 +1,9 @@
 # =================== AIPass ====================
 # Name: git_module.py
 # Description: Git workflow module — PR, status, sync, lock management
-# Version: 1.21.2
+# Version: 1.21.3
 # Created: 2026-03-17
-# Modified: 2026-11-26
+# Modified: 2026-12-03
 # =============================================
 
 """
@@ -430,6 +430,8 @@ def _run_door_verb(command: str, args: list[str], repo_root: Path) -> dict:
         return repo_door.fetch_report(repo_root)
     if command == "sync":
         return repo_door.sync_fast_forward(repo_root)
+    if command == "merge-upstream" and args == [repo_door.UNRELATED_FLAG]:
+        return repo_door.join_unrelated(repo_root)
     if command == "merge-upstream":
         theirs, refusal = repo_door.theirs_paths(args, repo_root)
         if refusal:
