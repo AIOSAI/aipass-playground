@@ -1,11 +1,11 @@
 # =================== AIPass ====================
 # Name: auto_fix.py
-# Version: 1.9.1
+# Version: 1.10.0
 # Description: Post-edit diagnostics — syntax, lint, type, pattern, sentry checks (PostToolUse)
 # Branch: hooks
 # Layer: apps/handlers/lifecycle
 # Created: 2026-05-22
-# Modified: 2026-11-22
+# Modified: 2026-12-03
 # =============================================
 
 """Runs diagnostics on edited files and surfaces errors for the agent to fix."""
@@ -42,6 +42,15 @@ def _scratch_ground(file_path: str) -> str | None:
     if "scratchpad" in dirs and any(_HARNESS_ROOT.fullmatch(p) for p in dirs[: dirs.index("scratchpad")]):
         return "the harness scratchpad"
     return None
+
+
+def _outside_projects(file_path: str) -> bool:
+    """True when *file_path* lies in no AIPass project (no project registry above it): the house rules are not its.
+
+    A declared-root citizen counts as inside only because its project root holds a registry.
+    """
+    ownership = importlib.import_module("aipass.hooks.apps.modules.write_ownership")
+    return ownership.project_of(Path(file_path)) is None
 
 
 PYTHON_PATTERNS = {
@@ -546,6 +555,10 @@ def _handle(hook_data: dict) -> dict:
         return {"stdout": "", "exit_code": 0}
 
     if _scratch_ground(file_path):
+        return {"stdout": "", "exit_code": 0}
+
+    if _outside_projects(file_path):
+        logger.info("[hooks] auto_fix: %s is outside every AIPass project, not judged", file_path)
         return {"stdout": "", "exit_code": 0}
 
     errors: list[str] = []

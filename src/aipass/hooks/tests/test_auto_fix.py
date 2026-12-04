@@ -1,10 +1,10 @@
 # =================== AIPass ====================
 # Name: test_auto_fix.py
-# Version: 1.6.1
+# Version: 1.7.0
 # Description: Tests for auto_fix lifecycle handler
 # Branch: hooks
 # Created: 2026-05-22
-# Modified: 2026-11-22
+# Modified: 2026-12-03
 # =============================================
 
 """Tests for apps/handlers/lifecycle/auto_fix.py."""
@@ -62,6 +62,49 @@ _HOOK_SPELLINGS = [
 # hold on every host; the file's other paths are built from tmp_path.
 _FAKE_HOME = str(Path(tempfile.gettempdir()) / "fake_aipass_home")
 _FAKE_PY = str(Path(tempfile.gettempdir()) / "check.py")
+
+
+@pytest.fixture(autouse=True)
+def _tmp_path_is_a_project(tmp_path):
+    """A registry makes tmp_path an AIPass project, so the tests' files are judged; outside_dir has none above it."""
+    (tmp_path / "TEST_REGISTRY.json").write_text("{}", encoding="utf-8")
+
+
+@pytest.fixture
+def outside_dir(tmp_path_factory):
+    """A directory beside tmp_path, under no project registry: a package folder outside every project."""
+    return tmp_path_factory.mktemp("outside")
+
+
+class TestOutsideEveryProject:
+    """A file no project registry sits above gets none of the house standards; a project's file gets them all."""
+
+    SOURCE = "def main():\n    print('hi')\n"
+
+    def _edit(self, root, monkeypatch) -> tuple[dict, list]:
+        module = root / "pkg" / "router.py"
+        module.parent.mkdir()
+        module.write_text(self.SOURCE, encoding="utf-8")
+        ran: list = []
+        monkeypatch.setattr(auto_fix, "_run_python_checks", lambda path: ran.append(path) or [])
+        monkeypatch.setattr(
+            auto_fix, "_run_sentry_checklist", lambda path, unanswered, **_: ["meta: Missing META block"]
+        )
+        monkeypatch.setattr(auto_fix, "_run_pyright_check", lambda path, unanswered: [])
+        monkeypatch.setattr(auto_fix, "_run_ruff_lint_structured", lambda path, unanswered: [])
+        return handle({"tool_name": "Edit", "tool_input": {"file_path": str(module)}}), ran
+
+    def test_a_file_outside_every_project_is_silent_and_runs_no_check(self, outside_dir, monkeypatch):
+        result, ran = self._edit(outside_dir, monkeypatch)
+        assert result == {"stdout": "", "exit_code": 0}
+        assert ran == []
+
+    def test_a_projects_file_with_a_standards_fault_still_reports_it(self, tmp_path, monkeypatch):
+        result, ran = self._edit(tmp_path, monkeypatch)
+        context = json.loads(result["stdout"])["hookSpecificOutput"]["additionalContext"]
+        assert context.startswith("[AUTO-FIX] 1 error(s) in router.py")
+        assert "sentry: meta: Missing META block" in context
+        assert ran == [str(tmp_path / "pkg" / "router.py")]
 
 
 class TestAutoFixSkips:

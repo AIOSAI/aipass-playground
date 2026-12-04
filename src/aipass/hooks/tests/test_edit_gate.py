@@ -1,10 +1,10 @@
 # =================== AIPass ====================
 # Name: test_edit_gate.py
-# Version: 1.13.0
+# Version: 1.13.1
 # Description: Tests for edit_gate security handler
 # Branch: hooks
 # Created: 2026-05-21
-# Modified: 2026-11-17
+# Modified: 2026-12-03
 # =============================================
 
 """Tests for apps/handlers/security/edit_gate.py and its PreToolUse sibling settings_backup.py."""
@@ -950,8 +950,9 @@ def seat_tree(tmp_path: Path) -> dict:
 
     Both handlers run whole: auto_fix writes the state, edit_gate reads it. Only the
     checkers' answers are given, and revalidate answers "could not tell" so the gate
-    decides on what was recorded.
+    decides on what was recorded. The registry makes tmp_path a project: auto_fix judges nothing outside one.
     """
+    (tmp_path / "AIPASS_REGISTRY.json").write_text("{}", encoding="utf-8")
     branch = tmp_path / "src" / "aipass" / "sentry"
     (branch / "tests").mkdir(parents=True)
     (branch / "apps" / "modules").mkdir(parents=True)
@@ -1114,6 +1115,7 @@ class TestTheSeatFileUnderItsLock:
     def test_a_clean_pass_never_clears_a_save_that_raced_it(self, tmp_path: Path):
         """auto_fix decides inside clear_seat's lock on the record as it stands, never on an earlier load."""
         seat = ds.seat_key(_seat())
+        (tmp_path / "AIPASS_REGISTRY.json").write_text("{}", encoding="utf-8")
         target = tmp_path / "clean.py"
         target.write_text("x = 1\n", encoding="utf-8")
         real_load, real_clear = ds.load_seat, ds.clear_seat

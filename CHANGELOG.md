@@ -18,6 +18,7 @@ PyPI version — not the changelog header.
 
 ### Changed
 
+- **hooks: a file outside every AIPass project is not judged** (2026-12-03). `auto_fix` and `comment_budget` stay silent for an edited file with no project registry in its folder or above: no standards rows, no lint or format rows, no syntax or JSON check, no ledger row. Files inside a project, and every security gate, behave as before.
 - **drone docker: the box user has the host user's ids** (2026-12-03). The base image removes the base's own user at that id (`ubuntu` on an ubuntu base) and creates `aipass` with the user id and group id of whoever runs `drone docker`, so files written under a writable mount belong to that user on the host. A box made with `--login` hands the sign-in directories to the box user first.
 
 ### Fixed
