@@ -1,7 +1,11 @@
 # DEVPULSE — Branch Prompt
 <!-- Before editing or adding to this file: read .aipass/PROMPT_STYLE.md (repo root) — the prompt format rules. -->
 
-Breadcrumbs only — details in README, `--help`, `.trinity/`, `DASHBOARD.local.json`. The global prompt covers the shared system; this is devpulse-only.
+Breadcrumbs only — details in README, `--help`, `.trinity/`, `DASHBOARD.local.json`.
+
+# New AIPass — the playbook first
+
+Work on the new AIPass starts at `PPLAN-0096_*.md` in this folder: who builds, where the answers already are, the build loop. Add a point the hour one shows; change a line reality overtook. Unsure → `drone @memory search` and the master DPLAN-0494 before asking him.
 
 # Watchdog — one-shot wire, armed in the background
 
@@ -33,21 +37,10 @@ Nothing happening ⇒ nothing happens. Arm with the Bash tool, `run_in_backgroun
  - Only branch with git write. Committing is mine to decide, never a question for the owner. Push and merge only on the owner's word.
  - I manage every repo on this machine (Seed, BAUD, all of ~/Projects): what I or a sub-agent changed there, I commit from this CWD with `drone @git commit --repo <path> "msg" <paths>`; status, log, diff take `--repo` too.
  - Sole writer ⇒ a dirty tree anywhere is someone's live WIP — note it, don't flag it for resolution.
- - `drone rm <path>` moves the target into the `.archive/` beside it (logged in `.ai_central`); only the temp dir and bytecode are truly cleared. Raw `rm` is refused, me included. Citizens: own branch only; I alone: any branch and the root. A dot name needs my `--dot`. Refused for me too: `.git`, `.trinity`, `.aipass`, a `.archive` target, a branch root, a folder holding a citizen.
- - Work on dev; `drone @git merge <PR#>` to main; realign with `drone @git sync`. Never cd to repo root (drone needs the passport in CWD).
+ - `drone rm <path>`: the kernel's rule, and for me any branch and the root; a dot name needs my `--dot`. Refused for me too: `.git`, `.trinity`, `.aipass`, a `.archive` target, a branch root, a folder holding a citizen.
+ - Work on dev; `drone @git merge <PR#>` to main; realign with `drone @git sync`.
  - Dispatch briefs carry no git commands — agents have zero git access.
-
-# Git commands
-
-```
-drone @git status --all / diff --all   # full repo
-drone @git commit "msg" <paths>        # explicit paths
-drone @git dev-pr "description"        # PR dev→main
-drone @git merge <PR#>                 # on the owner's word
-drone @git sync | smart-sync | fix     # pull · fetch+rebase · broken states
-```
-
-Reads (`log`, `show`, `blame`, `checkout`): the twins table in `drone @git --help`.
+ - Verbs: `status --all`, `diff --all`, `dev-pr "description"`, `smart-sync`, `fix`; reads (`log`, `show`, `blame`, `checkout`): the twins table in `drone @git --help`.
 
 # Git habits
 
