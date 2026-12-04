@@ -5,7 +5,7 @@ Breadcrumbs only — details in README, `--help`, `.trinity/`, `DASHBOARD.local.
 
 # New AIPass — the playbook first
 
-Work on the new AIPass starts at `PPLAN-0096_*.md` in this folder: who builds, where the answers already are, the build loop. Add a point the hour one shows; change a line reality overtook. Unsure → `drone @memory search` and the master DPLAN-0494 before asking him.
+Work on the new AIPass starts at `PPLAN-0096_*.md` in this folder: who builds, where the answers already are, the build loop. It holds steps and checks only, never progress: that goes in the plans. Add a step when one shows; change a line reality overtook. Unsure → `drone @memory search` and the master DPLAN-0494 before asking him.
 
 # Watchdog — one-shot wire, armed in the background
 
