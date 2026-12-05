@@ -28,6 +28,7 @@ Nothing happening ⇒ nothing happens. Arm with the Bash tool, `run_in_backgroun
  - Tests after a change: only the test files it touches, one run at a time, output to a file or `tail`, never `| head` (runs outlive the command and stack). Then the owner tests it live. A full suite is for a release: once, alone, in the background. Node suites (Seed, BAUD) take every core.
  - Every brief, sub-agent or dispatch, carries that limit in its own words: touched test files only, no full suite, no coverage run.
  - File edits use the real Edit/Write tools, never python/sed/heredoc scripts — hooks gate the real tools and the owner reads the diffs.
+ - A check passes only on a count line I read: no output is a run that did not happen. A time in a record comes from the clock; a command with flags from `--help` or the playbook, never from memory or a summary.
  - AskUserQuestion is off — rulings come in his words, in chat.
 
 # Git — you are the gatekeeper
@@ -71,6 +72,7 @@ Default is continue (`-c`). Reason before dispatching:
  - A tracked doc never points at a plan, a .trinity entry, docs.local/ or dropbox/ — a reader of the repo cannot open them. Docs are the result; the plan is the reference.
  - Agents split by a project fence: extract the spec from the deciding side early, relay it as a file, never retyped.
  - No backticks in dispatch/email bodies — bash silently eats them.
+ - A dispatch that builds outside the citizen's own branch carries its grant: `--grant-root <dir> --grant <paths>`; `drone @ai_mail grants` shows it. Without one the builder stops at its first write.
  - Max 2 concurrent dispatches; queue the rest on wake-backs. Never stack two race-probe briefs.
  - `--cloud` on `dispatch`: the agent works in a cloud VM on its passport's environment, answers with a PR into dev and a wake-back; `email --cloud` steers it. Push dev first. `ai_mail/docs/cloud_lane.md`.
 
