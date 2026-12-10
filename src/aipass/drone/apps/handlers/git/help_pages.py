@@ -1,9 +1,9 @@
 # =================== AIPass ====================
 # Name: help_pages.py
 # Description: The @git help pages, one per verb and the whole page
-# Version: 1.15.4
+# Version: 1.16.0
 # Created: 2026-10-04
-# Modified: 2026-11-29
+# Modified: 2026-12-09
 # =============================================
 
 """The @git help pages: one per verb, and the whole page.
@@ -29,6 +29,7 @@ from aipass.drone.apps.handlers.git import (
     release_handler,
     restore_handler,
     repo_door,
+    repo_create_handler,
     uncommit_handler,
     untrack_handler,
 )
@@ -185,6 +186,30 @@ def page(command: str | None = None) -> str:
                 init_handler.REFUSE_IN_REPO.format(path="<path>", toplevel="<toplevel>"),
                 repo_door.REFUSE_MISSING.format(path="<path>"),
                 repo_door.REFUSE_NOT_DIR.format(path="<path>"),
+            )
+        )
+    if command == "repo":
+        return (
+            "git repo create <OWNER>/<NAME> [--gitignore <template>] — A new PRIVATE GitHub repository [admin door]\n"
+            "  Makes private repositories only: gh repo create --private, always. No flag\n"
+            "  makes a public one, and no verb changes visibility, deletes, renames or\n"
+            "  transfers. --gitignore Python gives it GitHub's Python ignore file as its\n"
+            "  first commit; merge-upstream --repo <path> --unrelated then joins local\n"
+            "  commits on top. Without it the repository is empty: no README, no licence.\n"
+            "  Prints the address on success. gh holds the sign-in; drone reads no token.\n"
+            "  Checked against the verified admin rail like every --repo use, and recorded\n"
+            "  in .ai_central/git_repo_door.jsonl, ran or refused. Refused, exactly as\n"
+            "  printed, nothing made:\n"
+            + _printed(
+                repo_create_handler.USAGE,
+                repo_create_handler.REFUSE_SUB.format(sub="<sub>"),
+                repo_create_handler.REFUSE_NAME.format(name="<name>"),
+                repo_create_handler.REFUSE_TEMPLATE.format(template="<template>"),
+                repo_create_handler.REFUSE_EXISTS.format(slug="<owner/name>"),
+                repo_door.REFUSE_NOT_ADMIN.format(caller="<caller>"),
+                gh_chores.REFUSE_NO_GH.format(verb="repo create"),
+                gh_chores.REFUSE_TIMEOUT.format(verb="repo create", seconds=gh_chores.GH_TIMEOUT, slug="<owner/name>"),
+                gh_chores.REFUSE_GH_FAILED.format(verb="repo create", slug="<owner/name>", reason="<reason>"),
             )
         )
     if command == "uncommit":
@@ -531,6 +556,7 @@ def page(command: str | None = None) -> str:
         "  gh pr view <n>               drone @git pr view <n>\n"
         "  gh pr create (another repo)  drone @git pr <title> --repo <path>\n"
         "  gh pr merge <n> --merge      drone @git merge <n> --repo <path> --confirm\n"
+        "  gh repo create --private     drone @git repo create <OWNER>/<NAME> [--gitignore T]\n"
         "  gh api .../code-scanning/alerts  drone @git alerts list | dismiss <n> | reopen <n>\n"
         "  Paths are read against your directory first, then the repo root.\n"
         "  No twin yet: git diff <range> -- <path> (use show <sha>). Ask @drone.\n"

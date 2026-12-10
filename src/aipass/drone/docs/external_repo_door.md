@@ -2,7 +2,7 @@
 
 # The external-repo door — `--repo <path>`
 
-**Branch** drone · **Code** `apps/handlers/git/repo_door.py`, `apps/handlers/git/external_pr_handler.py`, `apps/modules/git_module.py`
+**Branch** drone · **Code** `apps/handlers/git/repo_door.py`, `apps/handlers/git/external_pr_handler.py`, `apps/handlers/git/repo_create_handler.py`, `apps/modules/git_module.py`
 
 Git in a repo that is not AIPass — a project inside the tree, a clone outside it — goes through one
 door, held by @devpulse's admin grant. Twenty verbs take
@@ -97,6 +97,9 @@ were never pushed, so nothing on GitHub is rewritten and the next `push` fast-fo
 sides hold with different content stops the replay: `git rebase --abort` puts the branch back and
 the refusal prints git's own words (`CONFLICT (add/add): ... README.md`). The owner made the remote
 to be joined, so this is the owner's call `sync` names, given for this one shape.
+A `push --repo` that GitHub rejects because origin holds commits the branch lacks ends with a hint
+naming `fetch`, `sync`, `merge-upstream` and `merge-upstream --unrelated`; a push in AIPass itself
+gets git's words alone.
 
 **`tracked` and `untrack` take a file back out of the index**, such as one a catch-all commit swept
 in and a soft reset left staged. Through the door both verbs run the handler they run at home, rooted at the named repo: paths are repo-relative, a tracked file leaves
@@ -109,6 +112,18 @@ resolves its own target instead of question 4: the directory must exist, sit out
 tree, hold no `.git`, and sit in no other repository's work tree, since a repo nested in another is
 tracked by neither. Every exit, refusals included, is one ledger line like any door use. Without
 `--repo` the verb is unknown, and the refusal points at the door.
+
+**`repo create` makes the GitHub repository, private only.** `drone @git repo create <OWNER>/<NAME>
+[--gitignore <template>]` names no local repository and takes no `--repo`, but holds the door's seat
+rule and writes the door's ledger line, ran or refused. It sends `gh repo create <OWNER>/<NAME>
+--private`, always: any flag but `--gitignore` is refused before GitHub is asked, so no argument
+makes a public repository, and no verb deletes, renames, transfers or changes visibility. The name
+must have GitHub's OWNER/NAME shape; a repository that already answers `gh api repos/<OWNER>/<NAME>`
+is refused as existing, exit 1, nothing changed. `--gitignore Python` gives the repository GitHub's
+ignore file of that name as its first commit, which `merge-upstream --unrelated` then joins local
+commits onto; without it the repository is empty, with no README and no licence. Success prints
+`https://github.com/<OWNER>/<NAME>`. gh holds the sign-in, as for `label create`; drone reads no
+credential and prints no token.
 
 **`pr` and `merge` take a project's working branch to its main.** `drone @git pr <title> --repo
 <path>` pushes the checked-out branch under its own name, never forced, and opens it against the

@@ -13,6 +13,7 @@ PyPI version — not the changelog header.
 
 ### Added
 
+- **drone @git repo create: a new private GitHub repository through the door** (2026-12-09). `drone @git repo create <OWNER>/<NAME> [--gitignore <template>]` makes a private repository, always: no flag makes a public one, and no verb changes visibility, deletes, renames or transfers. Checked against the admin rail and recorded in the door's ledger like every `--repo` use. A door push that GitHub rejects now ends with a hint naming `fetch`, `sync`, `merge-upstream` and `merge-upstream --unrelated`.
 - **drone docker: a kept box fit for long work** (2026-12-03). `--mount-rw <path>` binds a host directory writable at `/mnt/<basename>`, refused for credential paths and for the AIPass tree; `--home` puts `/home/aipass` on the volume `aipass-home-<name>`, which survives `rm` and a remake (`rm --home <name>` clears it); `exec <name> -- <cmd>` runs one command in a kept box. `exec` and `shell` leave a box as they found it.
 - **git door: `merge-upstream --repo <path> --unrelated`** (2026-12-03). Joins a local repository that already holds commits to a GitHub repository made with its own first commit: the local commits are replayed on top of the upstream, so the upstream's commits stay and `push` fast-forwards. Shared history is refused; a file both sides hold with different content aborts the replay with git's own message.
 

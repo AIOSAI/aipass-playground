@@ -1,9 +1,9 @@
 # =================== AIPass ====================
 # Name: repo_door.py
 # Description: The external-repo door — git verbs in another repo, admin seat only, every use recorded
-# Version: 1.14.0
+# Version: 1.15.0
 # Created: 2026-09-13
-# Modified: 2026-12-03
+# Modified: 2026-12-09
 # =============================================
 
 """The external-repo door: ``drone @git <verb> --repo <path>``.
@@ -87,6 +87,11 @@ REFUSE_AIPASS = (
     "run the verb without --repo."
 )
 REFUSE_PUSH_ARGS = "push takes no arguments: drone @git push --repo <path>"
+PUSH_REJECTED_HINT = (
+    "\norigin holds commits this branch lacks. fetch --repo <path> shows both sides; sync --repo <path> "
+    "fast-forwards, merge-upstream --repo <path> joins a diverged branch, and merge-upstream --repo <path> "
+    "--unrelated puts local commits on top of a GitHub repo made with its own first commit. Nothing is forced."
+)
 REFUSE_DETACHED = "push refused: HEAD is detached in {repo}. Check out the branch to push first."
 REFUSE_NO_ARGS = "{verb} takes no arguments: drone @git {verb} --repo <path>"
 REFUSE_HEAD_DETACHED = "{verb} refused: HEAD is detached in {repo}. Check out a branch first."
@@ -193,6 +198,8 @@ def help_block() -> str:
         "  init --repo <path>  a new directory outside AIPass becomes a repo on main (init --help)\n"
         "  pr <title> --repo <path>  push the checked-out branch, open its PR to the default branch (pr --help)\n"
         "  merge <PR#> --repo <path> [--confirm]  merge it as a merge commit, no branch deleted (merge --help)\n"
+        "  repo create <OWNER>/<NAME> [--gitignore <template>]  a new GitHub repository,\n"
+        "  PRIVATE only: no flag makes a public one (repo --help)\n"
         "  Runs the verb in another git repo (projects/baud, a clone outside the tree).\n"
         "  fetch fetches origin and prints ahead/behind against the branch's upstream, with\n"
         "  the commits on each side; nothing local moves. With no upstream configured it\n"
@@ -409,7 +416,12 @@ def push_current_branch(repo_root: Path) -> dict:
         return {"stdout": "", "stderr": f"git push failed: {exc}", "exit_code": 1}
 
     if result.returncode != 0:
-        return {"stdout": "", "stderr": f"git push failed: {result.stderr.strip()}", "exit_code": result.returncode}
+        hint = PUSH_REJECTED_HINT if "[rejected]" in result.stderr and not is_aipass_repo(repo_root) else ""
+        return {
+            "stdout": "",
+            "stderr": f"git push failed: {result.stderr.strip()}{hint}",
+            "exit_code": result.returncode,
+        }
     # git reports what it pushed on stderr; on success that report is the answer.
     report = result.stderr.strip()
     message = f"Pushed '{name}' to origin in {repo_root}."

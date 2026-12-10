@@ -1,12 +1,12 @@
 # =================== AIPass ====================
 # Name: test_git_module_handlers.py
-# Description: Tests for the handlers @git drives — lock, repo root, status, sync, PR, remote set, uncommit and init
-# Version: 1.4.1
+# Description: Tests for the handlers @git drives — lock, repo root, status, sync, PR, remote set, uncommit, init and repo create
+# Version: 1.5.0
 # Created: 2026-10-08
-# Modified: 2026-11-29
+# Modified: 2026-12-09
 # =============================================
 
-"""Tests for the lock, status, sync, PR, remote, uncommit and init handlers that apps/modules/git_module.py drives."""
+"""Tests for the lock, status, sync, PR, remote, uncommit, init and repo create handlers that apps/modules/git_module.py drives."""
 
 # The declared pass — what is NOT tested here, and what covers it instead:
 # sentry: no-test-needed(stdlib) — subprocess.run, which every git and gh call here reaches as a recorded stub
@@ -30,11 +30,11 @@ from aipass.drone.apps.handlers.git.lock_handler import (
 )
 from aipass.drone.apps.handlers.git.status_handler import get_branch_status
 from aipass.drone.apps.handlers.git.sync_handler import sync_main, sync_main_ref
-from aipass.drone.apps.handlers.git import init_handler, remote_handler, repo_door
+from aipass.drone.apps.handlers.git import init_handler, remote_handler, repo_create_handler, repo_door
 from aipass.drone.apps.modules import RepoRootError
 from aipass.drone.apps.modules.git_module import handle_command
 
-from .conftest import dev_after_outside_merge, make_owner_project
+from .conftest import dev_after_outside_merge, github_stand_in, make_owner_project, unrelated_world
 
 
 # ===========================================================================
@@ -990,3 +990,130 @@ class TestInitDoor:
 
         assert (result["exit_code"], result["stderr"]) == (1, "not admin")
         assert not (seton / ".git").exists()
+
+
+_GH_RUN = "aipass.drone.apps.handlers.git.gh_chores.subprocess.run"
+_TERMINAL = "AIOSAI/aipass-terminal"
+_LOOKUP = f"api repos/{_TERMINAL} --jq .full_name"
+
+
+def _repo_create(args: list[str], answers: dict[str, object], calls: list) -> dict:
+    with patch(_GH_RUN, side_effect=github_stand_in(answers, calls)):
+        return handle_command("repo", args)
+
+
+@pytest.fixture()
+def off_tree(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.chdir(tmp_path)
+
+
+class TestRepoCreateDoor:
+    """repo create makes a private GitHub repository, nothing else, for the admin seat only."""
+
+    @pytest.mark.parametrize(
+        ("extra", "sent", "shape"),
+        [
+            (
+                ["--gitignore", "Python"],
+                ["--gitignore=Python"],
+                repo_create_handler.SHAPE_IGNORE.format(template="Python"),
+            ),
+            ([], [], repo_create_handler.SHAPE_EMPTY),
+        ],
+    )
+    def test_the_admin_makes_a_private_repo_and_the_door_records_it(
+        self, off_tree, admin_door, tmp_path: Path, extra: list[str], sent: list[str], shape: str
+    ) -> None:
+        """Mutant: --private dropped from the argv — gh makes the repository with its own default."""
+        calls: list = []
+        create = ["repo", "create", _TERMINAL, "--private", *sent]
+
+        result = _repo_create(["create", _TERMINAL, *extra], {" ".join(create): ""}, calls)
+
+        assert result == {
+            "stdout": f"Created private repository https://github.com/{_TERMINAL}{shape}",
+            "stderr": "",
+            "exit_code": 0,
+        }
+        assert [argv for argv, _ in calls] == [_LOOKUP.split(), create]
+        [record] = _door_ledger(tmp_path)
+        assert (record["verb"], record["outcome"], record["caller"], record["repo"]) == (
+            "repo create",
+            "ran",
+            "devpulse",
+            _TERMINAL,
+        )
+
+    @pytest.mark.parametrize(
+        "extra", [["--public"], ["--visibility", "public"], ["--internal"], ["--gitignore", "--public"]]
+    )
+    def test_no_argument_makes_a_public_repo_and_gh_is_never_called(
+        self, off_tree, admin_door, tmp_path: Path, extra: list[str]
+    ) -> None:
+        """Mutant: the --gitignore value check dropped — '--public' reaches gh as a template."""
+        calls: list = []
+
+        result = _repo_create(["create", _TERMINAL, *extra], {}, calls)
+
+        assert result["exit_code"] == 1
+        assert result["stderr"].startswith(("Unknown argument for 'repo create'", "repo create --gitignore takes"))
+        assert calls == []
+        assert [row["outcome"] for row in _door_ledger(tmp_path)] == ["refused"]
+
+    @pytest.mark.parametrize("name", ["aipass-terminal", "AIOSAI/a/b", "bad_owner/y", "AIOSAI/..", "AIOSAI/"])
+    def test_a_malformed_name_is_refused_in_one_sentence(self, off_tree, admin_door, name: str) -> None:
+        """Mutant: the slug check dropped — a path-shaped name goes to GitHub."""
+        calls: list = []
+
+        result = _repo_create(["create", name], {}, calls)
+
+        assert result == {"stdout": "", "stderr": repo_create_handler.REFUSE_NAME.format(name=name), "exit_code": 1}
+        assert calls == []
+
+    def test_a_repo_that_is_already_there_is_said_so_and_nothing_is_made(
+        self, off_tree, admin_door, tmp_path: Path
+    ) -> None:
+        """Mutant: the lookup's answer ignored — gh repo create runs against the existing repository."""
+        calls: list = []
+
+        result = _repo_create(["create", _TERMINAL, "--gitignore", "Python"], {_LOOKUP: _TERMINAL}, calls)
+
+        assert result == {
+            "stdout": "",
+            "stderr": repo_create_handler.REFUSE_EXISTS.format(slug=_TERMINAL),
+            "exit_code": 1,
+        }
+        assert [argv for argv, _ in calls] == [_LOOKUP.split()]
+        assert _door_ledger(tmp_path)[0]["reason"] == result["stderr"]
+
+    def test_a_seat_without_the_admin_grant_is_refused_and_recorded_before_github_is_asked(
+        self, off_tree, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Mutant: the WHO check moved after the create — any seat makes repositories."""
+        monkeypatch.setattr(repo_door, "admin_verdict", lambda: repo_door.AdminVerdict(False, "scout", "not admin"))
+        calls: list = []
+
+        result = _repo_create(["create", _TERMINAL], {}, calls)
+
+        assert (result["exit_code"], result["stderr"], calls) == (1, "not admin", [])
+        [record] = _door_ledger(tmp_path)
+        assert (record["caller"], record["outcome"], record["requested"]) == ("scout", "refused", _TERMINAL)
+
+
+class TestRejectedPushNamesTheJoin:
+    """A door push GitHub rejects names the verbs that bring origin's commits in."""
+
+    @pytest.mark.parametrize(("aipass", "hinted"), [(False, True), (True, False)])
+    def test_the_hint_is_printed_outside_aipass_only(
+        self, door_world: dict[str, Path], aipass: bool, hinted: bool
+    ) -> None:
+        """Mutant: the AIPass check dropped — AIPass's own push is told about --repo verbs."""
+        joined, _ = unrelated_world(door_world, clash=False)
+        if aipass:
+            (joined / "AIPASS_REGISTRY.json").write_text("{}", encoding="utf-8")
+
+        result = repo_door.push_current_branch(joined)
+
+        assert result["exit_code"] != 0
+        assert "[rejected]" in result["stderr"]
+        assert result["stderr"].endswith(repo_door.PUSH_REJECTED_HINT) is hinted

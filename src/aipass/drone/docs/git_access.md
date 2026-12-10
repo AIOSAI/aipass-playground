@@ -118,7 +118,8 @@ names `dev-pr`, the one road to main.
 It refuses, with the reason, `main`, `dev`, the branch checked out there, a branch with an open PR
 (`gh pr list --head`), and any branch when gh cannot answer: an unanswered check is not a no.
 The admin seat's door into an external repo is `--repo` — see
-[external_repo_door.md](external_repo_door.md).
+[external_repo_door.md](external_repo_door.md). `repo create`, which makes a new private GitHub
+repository, sits in no tier: like the door, it answers to the admin rail alone.
 
 **`dev-pr` and `merge` in an external repo** run the same dev → main model, aimed at the repo's own
 GitHub slug from its origin URL (`external_pr_handler.py`). `dev-pr` refuses before any push unless
