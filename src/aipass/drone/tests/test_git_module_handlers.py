@@ -1,12 +1,12 @@
 # =================== AIPass ====================
 # Name: test_git_module_handlers.py
-# Description: Tests for the handlers @git drives — lock, repo root, status, sync, PR, remote set, uncommit, init and repo create
-# Version: 1.5.0
+# Description: Tests for the handlers @git drives — lock, status, sync, PR, remote set, uncommit, init, repo
+# Version: 1.6.0
 # Created: 2026-10-08
-# Modified: 2026-12-09
+# Modified: 2026-12-11
 # =============================================
 
-"""Tests for the lock, status, sync, PR, remote, uncommit, init and repo create handlers that apps/modules/git_module.py drives."""
+"""Tests for the lock, status, sync, PR, remote, uncommit, init and repo handlers apps/modules/git_module.py drives."""
 
 # The declared pass — what is NOT tested here, and what covers it instead:
 # sentry: no-test-needed(stdlib) — subprocess.run, which every git and gh call here reaches as a recorded stub
@@ -30,7 +30,7 @@ from aipass.drone.apps.handlers.git.lock_handler import (
 )
 from aipass.drone.apps.handlers.git.status_handler import get_branch_status
 from aipass.drone.apps.handlers.git.sync_handler import sync_main, sync_main_ref
-from aipass.drone.apps.handlers.git import init_handler, remote_handler, repo_create_handler, repo_door
+from aipass.drone.apps.handlers.git import gh_chores, init_handler, remote_handler, repo_create_handler, repo_door
 from aipass.drone.apps.modules import RepoRootError
 from aipass.drone.apps.modules.git_module import handle_command
 
@@ -1067,7 +1067,11 @@ class TestRepoCreateDoor:
 
         result = _repo_create(["create", name], {}, calls)
 
-        assert result == {"stdout": "", "stderr": repo_create_handler.REFUSE_NAME.format(name=name), "exit_code": 1}
+        assert result == {
+            "stdout": "",
+            "stderr": repo_create_handler.REFUSE_NAME.format(verb="repo create", name=name),
+            "exit_code": 1,
+        }
         assert calls == []
 
     def test_a_repo_that_is_already_there_is_said_so_and_nothing_is_made(
@@ -1098,6 +1102,114 @@ class TestRepoCreateDoor:
         assert (result["exit_code"], result["stderr"], calls) == (1, "not admin", [])
         [record] = _door_ledger(tmp_path)
         assert (record["caller"], record["outcome"], record["requested"]) == ("scout", "refused", _TERMINAL)
+
+
+_OLD = "AIOSAI/old-cc"
+_ARCHIVED_Q = f"api repos/{_OLD} --jq .archived"
+_ARCHIVE = f"repo archive {_OLD} --yes"
+
+
+class TestRepoArchiveDoor:
+    """repo archive makes one GitHub repository read-only, for the admin seat only."""
+
+    def test_the_admin_archives_a_repo_and_the_door_records_it(self, off_tree, admin_door, tmp_path: Path) -> None:
+        """Mutant: --yes dropped — gh asks a question nobody is at a terminal to answer."""
+        calls: list = []
+
+        result = _repo_create(["archive", _OLD], {_ARCHIVED_Q: "false\n", _ARCHIVE: ""}, calls)
+
+        assert result == {"stdout": repo_create_handler.ARCHIVED.format(slug=_OLD), "stderr": "", "exit_code": 0}
+        assert [argv for argv, _ in calls] == [_ARCHIVED_Q.split(), _ARCHIVE.split()]
+        [record] = _door_ledger(tmp_path)
+        assert (record["verb"], record["outcome"], record["caller"], record["repo"]) == (
+            "repo archive",
+            "ran",
+            "devpulse",
+            _OLD,
+        )
+
+    def test_a_repo_archived_already_is_said_so_with_exit_0_and_no_archive_call(
+        self, off_tree, admin_door, tmp_path: Path
+    ) -> None:
+        """Mutant: the archived read ignored — gh repo archive is sent a second time."""
+        calls: list = []
+
+        result = _repo_create(["archive", _OLD], {_ARCHIVED_Q: "true\n", _ARCHIVE: ""}, calls)
+
+        assert result == {
+            "stdout": repo_create_handler.ALREADY_ARCHIVED.format(slug=_OLD),
+            "stderr": "",
+            "exit_code": 0,
+        }
+        assert [argv for argv, _ in calls] == [_ARCHIVED_Q.split()]
+        assert _door_ledger(tmp_path)[0]["outcome"] == "ran"
+
+    def test_a_repo_that_is_not_there_is_refused_and_nothing_is_sent(
+        self, off_tree, admin_door, tmp_path: Path
+    ) -> None:
+        """Mutant: the 404 read as not archived — gh repo archive runs on a name GitHub does not know."""
+        calls: list = []
+
+        result = _repo_create(["archive", _OLD], {}, calls)
+
+        assert result == {
+            "stdout": "",
+            "stderr": repo_create_handler.REFUSE_NOT_THERE.format(slug=_OLD),
+            "exit_code": 1,
+        }
+        assert [argv for argv, _ in calls] == [_ARCHIVED_Q.split()]
+        assert _door_ledger(tmp_path)[0]["outcome"] == "refused"
+
+    @pytest.mark.parametrize("args", [["archive", "old-cc"], ["archive", _OLD, "--yes"], ["archive", _OLD, _OLD]])
+    def test_a_bad_name_or_any_flag_is_refused_before_gh(self, off_tree, admin_door, args: list[str]) -> None:
+        """Mutant: the slug check dropped — a bare name reaches gh."""
+        calls: list = []
+
+        result = _repo_create(args, {}, calls)
+
+        assert result["exit_code"] == 1
+        assert result["stderr"].startswith(("repo archive needs one OWNER/NAME", "Unknown argument for 'repo archive'"))
+        assert calls == []
+
+    def test_a_seat_without_the_admin_grant_is_refused_and_gh_is_never_called(
+        self, off_tree, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Mutant: the WHO check skipped — any seat archives repositories."""
+        monkeypatch.setattr(repo_door, "admin_verdict", lambda: repo_door.AdminVerdict(False, "scout", "not admin"))
+        calls: list = []
+
+        result = _repo_create(["archive", _OLD], {_ARCHIVED_Q: "false\n", _ARCHIVE: ""}, calls)
+
+        assert (result["exit_code"], result["stderr"], calls) == (1, "not admin", [])
+        [record] = _door_ledger(tmp_path)
+        assert (record["verb"], record["caller"], record["outcome"]) == ("repo archive", "scout", "refused")
+
+    @pytest.mark.parametrize(
+        ("failure", "expected"),
+        [
+            (FileNotFoundError("gh"), gh_chores.REFUSE_NO_GH.format(verb="repo archive")),
+            (
+                subprocess.TimeoutExpired(["gh"], gh_chores.GH_TIMEOUT),
+                gh_chores.REFUSE_TIMEOUT.format(verb="repo archive", seconds=gh_chores.GH_TIMEOUT, slug=_OLD),
+            ),
+        ],
+    )
+    def test_gh_missing_or_silent_answers_as_repo_create_does(
+        self, off_tree, admin_door, failure: Exception, expected: str
+    ) -> None:
+        with patch(_GH_RUN, side_effect=failure):
+            result = handle_command("repo", ["archive", _OLD])
+
+        assert result == {"stdout": "", "stderr": expected, "exit_code": 1}
+
+    def test_another_repo_subcommand_names_both_verbs(self, off_tree, admin_door) -> None:
+        calls: list = []
+
+        result = _repo_create(["delete", _OLD], {}, calls)
+
+        assert result["stderr"] == repo_create_handler.REFUSE_SUB.format(sub="delete")
+        assert "create" in result["stderr"] and "archive" in result["stderr"]
+        assert calls == []
 
 
 class TestRejectedPushNamesTheJoin:

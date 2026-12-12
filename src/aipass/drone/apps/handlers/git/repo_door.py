@@ -1,9 +1,9 @@
 # =================== AIPass ====================
 # Name: repo_door.py
 # Description: The external-repo door — git verbs in another repo, admin seat only, every use recorded
-# Version: 1.15.0
+# Version: 1.16.0
 # Created: 2026-09-13
-# Modified: 2026-12-09
+# Modified: 2026-12-11
 # =============================================
 
 """The external-repo door: ``drone @git <verb> --repo <path>``.
@@ -200,6 +200,7 @@ def help_block() -> str:
         "  merge <PR#> --repo <path> [--confirm]  merge it as a merge commit, no branch deleted (merge --help)\n"
         "  repo create <OWNER>/<NAME> [--gitignore <template>]  a new GitHub repository,\n"
         "  PRIVATE only: no flag makes a public one (repo --help)\n"
+        "  repo archive <OWNER>/<NAME>  makes one GitHub repository read-only, nothing else (repo --help)\n"
         "  Runs the verb in another git repo (projects/baud, a clone outside the tree).\n"
         "  fetch fetches origin and prints ahead/behind against the branch's upstream, with\n"
         "  the commits on each side; nothing local moves. With no upstream configured it\n"

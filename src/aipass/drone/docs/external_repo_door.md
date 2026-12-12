@@ -125,6 +125,14 @@ commits onto; without it the repository is empty, with no README and no licence.
 `https://github.com/<OWNER>/<NAME>`. gh holds the sign-in, as for `label create`; drone reads no
 credential and prints no token.
 
+**`repo archive` makes one GitHub repository read-only.** `drone @git repo archive <OWNER>/<NAME>`
+holds the same seat rule and ledger line, takes no flag, and checks the name the same way. It reads
+`gh api repos/<OWNER>/<NAME> --jq .archived` first: a repository that is not there, or that the
+sign-in cannot see, is refused, exit 1, nothing changed; one archived already is said so, exit 0,
+and gh is not called again. Otherwise it sends `gh repo archive <OWNER>/<NAME> --yes` and says the
+repository is read-only, and that the owner un-archives it in its settings on GitHub. There is no
+unarchive verb.
+
 **`pr` and `merge` take a project's working branch to its main.** `drone @git pr <title> --repo
 <path>` pushes the checked-out branch under its own name, never forced, and opens it against the
 default branch GitHub reports for origin's repo; nothing names dev or main. It refuses a detached
