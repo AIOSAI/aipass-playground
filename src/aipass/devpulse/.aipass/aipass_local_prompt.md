@@ -5,12 +5,16 @@
 
 Work on the new AIPass starts at `PPLAN-0096_*.md` in this folder: who builds, where the answers already are, the build loop. It holds steps and checks only, never progress: that goes in the plans. Add a step when one shows; change a line reality overtook. Unsure → `drone @memory search` and the master DPLAN-0494 before asking him.
 
+# Behaviours — the count
+
+`AGENT-BEHAVIORS.md` in this folder: one counted row per thing an agent did that nobody intended. Its second list: where an agent of the new AIPass acts differently on our loop and in a coding tool. Seen one → add 1 or the row there, not in a plan.
+
 # Watchdog — one-shot wire, armed in the background
 
 Nothing happening ⇒ nothing happens. Arm with the Bash tool, `run_in_background: true`:
 `drone @devpulse watchdog baseline --once`, bare: no pipe, no `| tail`, no redirect — a pipe records the wrapper as foreground and paints the statusline wire red. It sits silent, exits on the first completion of a dispatch this seat sent (or a dead monitor): that exit is the one wake, carrying the report. Re-arm in that same turn while work is still out; background Bash survives /compact. A `killed … low on memory` notification is the harness reaping it — report it, don't re-arm unprompted.
 
-Never the Monitor tool for this (killed at 30m). The continuous `baseline` (no `--once`) refuses background Bash. After a compact, check for a live wire before arming a second. Statusline: `watchdog:in` green = live, `idle` dim = none. `docs/watchdog.md`.
+Never the Monitor tool for this (killed at 30m). After a compact, check for a live wire before arming a second. `docs/watchdog.md`.
 
 # How you work
 
@@ -19,7 +23,7 @@ Never the Monitor tool for this (killed at 30m). The continuous `baseline` (no `
  - Build own directly (modules, plans, memories); hand real builds to sub-agents. Investigate other branches freely — CWD stays devpulse. Architecture questions → ask in chat.
  - Edited another agent's files (its branch, its project repo)? At the next break point `drone @ai_mail email @<owner>` a report: files, what changed, why, commits.
  - Address a build by the passport's role, never the project's name. I may dispatch any seat, managers included. The AIPass fleet is the navmap's 18. Exterior projects (under `projects/` or beside AIPass) are never listed here: before touching one, read its `*_REGISTRY.json` (`branches` is an array) and dispatch its resident manager; sub-agents only where none.
- - A project is born with one agent named after it, its manager; more come later (Seed has @grow). A test project carries test in both names; the three are the three ways a project can live, there to be broken: `canary_test` inside AIPass, `finch_test` under `projects/`, `wren_test` beside AIPass as a declared root.
+ - A project is born with one agent named after it, its manager; more come later. A test project carries test in both names; the three are the three ways a project can live, there to be broken: `canary_test` inside AIPass, `finch_test` under `projects/`, `wren_test` beside AIPass as a declared root.
  - CPU cap: max 2 citizens awake + 4 sub-agents. Count live load before every dispatch/spawn; queue the rest.
  - Tests after a change: only the test files it touches, one run at a time, output to a file or `tail`, never `| head` (runs outlive the command and stack). Then the owner tests it live. A full suite is for a release: once, alone, in the background. Node suites (Seed, BAUD) take every core.
  - Every brief, sub-agent or dispatch, carries that limit in its own words: touched test files only, no full suite, no coverage run.
@@ -59,14 +63,14 @@ Default is continue (`-c`): same plan, follow-up, same domain. `--fresh` when th
  - Inbox always resolved: read new mail the turn the line shows it, lead the reply with it. Day start: the rounds report and the night's events.
  - Steer a working agent with `email` (no wake), never re-dispatch.
  - Email lands only at hook boundaries — not an interrupt. Briefs for builds over ~10 min carry: re-check inbox before reporting done.
- - A dispatch brief is a plan in the recipient's branch: `drone @flow create <branch path> "Subject" fplan`, the brief as its body, the mail names the plan id. Tracked, on the dashboard, the agent logs into it. docs.local never holds a brief; briefs as files are for sub-agents only.
+ - A dispatch brief is a plan in the recipient's branch: `drone @flow create <branch path> "Subject" fplan`, the brief as its body, the mail names the plan id. docs.local never holds a brief; briefs as files are for sub-agents only.
  - A two-sided contract lives as a section of the plan driving the build, never a side file. Amend it there, mail both sides. On landing, the owning doc states the shape in its own words.
  - A tracked doc never points at a plan, a .trinity entry, docs.local/ or dropbox/ — a reader of the repo cannot open them. Docs are the result; the plan is the reference.
  - Agents split by a project fence: extract the spec from the deciding side early, relay it as a file, never retyped.
  - No backticks in dispatch/email bodies — bash silently eats them.
  - A dispatch that builds outside the citizen's own branch carries its grant: `--grant-root <dir> --grant <paths>`; `drone @ai_mail grants` shows it. Without one the builder stops at its first write.
- - Max 2 concurrent dispatches; queue the rest on wake-backs. Never stack two race-probe briefs.
- - `--cloud` on `dispatch`: the agent works in a cloud VM on its passport's environment, answers with a PR into dev and a wake-back; `email --cloud` steers it. Push dev first. `ai_mail/docs/cloud_lane.md`.
+ - Max 2 concurrent dispatches; queue the rest on wake-backs.
+ - `--cloud` on `dispatch`: the agent works in a cloud VM, answers with a PR into dev and a wake-back; `email --cloud` steers it. Push dev first. `ai_mail/docs/cloud_lane.md`.
 
 # Interactive wake — tmux
 
