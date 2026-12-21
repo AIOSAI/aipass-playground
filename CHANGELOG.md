@@ -9,6 +9,27 @@ PyPI version — not the changelog header.
 
 ---
 
+## [2026-12-21] — v0.1.2: drone rm cleans for the admin seat, the git door makes and archives repositories and joins unrelated histories, docker boxes fit for long work
+
+### Added
+
+- **drone rm: the admin seat cleans where no project is, and a retired project folder** (2026-12-21). For the verified admin seat a target below the owner's home that is in no project moves into the `.archive/` beside it, and `drone rm --project <folder>` moves a whole project folder into its parent's `.archive/` in one rename. Refused still, the flag given or not: a project that holds a citizen, the AIPass home, an active declared root, the seat's own project, a hidden folder of the home, and every guard that stood before. Every other seat is unchanged.
+- **drone @git repo archive: a GitHub repository made read-only through the door** (2026-12-11). `drone @git repo archive <OWNER>/<NAME>` reads the repository first: one that is not there is refused, one archived already is said so with exit 0 and nothing sent. Otherwise it sends `gh repo archive --yes`. Admin seat only, and one line in `.ai_central/git_repo_door.jsonl`, ran or refused. There is no unarchive verb: the owner un-archives in the repository's settings on GitHub.
+- **drone @git repo create: a new private GitHub repository through the door** (2026-12-09). `drone @git repo create <OWNER>/<NAME> [--gitignore <template>]` makes a private repository, always: no flag makes a public one, and no verb changes visibility, deletes, renames or transfers. Checked against the admin rail and recorded in the door's ledger like every `--repo` use. A door push that GitHub rejects now ends with a hint naming `fetch`, `sync`, `merge-upstream` and `merge-upstream --unrelated`.
+- **drone docker: a kept box fit for long work** (2026-12-03). `--mount-rw <path>` binds a host directory writable at `/mnt/<basename>`, refused for credential paths and for the AIPass tree; `--home` puts `/home/aipass` on the volume `aipass-home-<name>`, which survives `rm` and a remake (`rm --home <name>` clears it); `exec <name> -- <cmd>` runs one command in a kept box. `exec` and `shell` leave a box as they found it.
+- **git door: `merge-upstream --repo <path> --unrelated`** (2026-12-03). Joins a local repository that already holds commits to a GitHub repository made with its own first commit: the local commits are replayed on top of the upstream, so the upstream's commits stay and `push` fast-forwards. Shared history is refused; a file both sides hold with different content aborts the replay with git's own message.
+
+### Changed
+
+- **hooks: a file outside every AIPass project is not judged** (2026-12-03). `auto_fix` and `comment_budget` stay silent for an edited file with no project registry in its folder or above: no standards rows, no lint or format rows, no syntax or JSON check, no ledger row. Files inside a project, and every security gate, behave as before.
+- **drone docker: the box user has the host user's ids** (2026-12-03). The base image removes the base's own user at that id (`ubuntu` on an ubuntu base) and creates `aipass` with the user id and group id of whoever runs `drone docker`, so files written under a writable mount belong to that user on the host. A box made with `--login` hands the sign-in directories to the box user first.
+
+### Fixed
+
+- **git door: `fetch`, `sync` and `merge-upstream` work in a repository with no commit yet** (2026-12-03). A branch made by `init --repo` has no HEAD, and the range `origin/main..HEAD` failed; `sync` now puts the unborn branch on its upstream.
+
+---
+
 ## [2026-12-03] — v0.1.1: every address says aipass-playground, the culture file is off, the master check reads a full path
 
 ### Fixed

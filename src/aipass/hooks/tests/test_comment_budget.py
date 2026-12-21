@@ -1,10 +1,10 @@
 # =================== AIPass ====================
 # Name: test_comment_budget.py
-# Version: 1.3.2
+# Version: 1.4.0
 # Description: Tests for the comment budget: counter, PostToolUse handler, comments verb
 # Branch: hooks
 # Created: 2026-10-16
-# Modified: 2026-11-26
+# Modified: 2026-12-03
 # =============================================
 
 """Tests for apps/handlers/lifecycle/comment_budget.py, apps/modules/comment_scan.py and apps/modules/comments.py."""
@@ -25,6 +25,18 @@ import pytest
 import aipass.prax as prax
 from aipass.hooks.apps.handlers.lifecycle import comment_budget
 from aipass.hooks.apps.modules import comment_scan, comments
+
+
+@pytest.fixture(autouse=True)
+def _tmp_path_is_a_project(tmp_path):
+    """A registry makes tmp_path an AIPass project, so the tests' files are judged; outside_dir has none above it."""
+    (tmp_path / "TEST_REGISTRY.json").write_text("{}", encoding="utf-8")
+
+
+@pytest.fixture
+def outside_dir(tmp_path_factory):
+    """A directory beside tmp_path, under no project registry: a package folder outside every project."""
+    return tmp_path_factory.mktemp("outside")
 
 
 def _code(count: int) -> str:
@@ -244,6 +256,20 @@ class TestHandler:
         path.write_text(_hashes(9) + _code(1), encoding="utf-8")
         assert comment_budget.handle(_write(path)) == {"stdout": "", "exit_code": 0}
         assert _rows() == []
+
+    def test_a_file_outside_every_project_is_silent_and_writes_no_row(self, outside_dir):
+        path = outside_dir / "pkg" / "draft.py"
+        path.parent.mkdir()
+        path.write_text(_hashes(5) + _code(20), encoding="utf-8")
+        assert comment_budget.handle(_write(path)) == {"stdout": "", "exit_code": 0}
+        assert _rows() == []
+
+    def test_the_same_file_in_a_project_is_judged_over(self, tmp_path):
+        path = tmp_path / "pkg" / "draft.py"
+        path.parent.mkdir()
+        path.write_text(_hashes(5) + _code(20), encoding="utf-8")
+        assert "draft.py" in _answer(comment_budget.handle(_write(path)))["hookSpecificOutput"]["additionalContext"]
+        assert _rows()[-1]["over"] > 0
 
     def test_an_unjudged_kind_is_silent_and_writes_no_row(self, tmp_path):
         path = tmp_path / "notes.md"

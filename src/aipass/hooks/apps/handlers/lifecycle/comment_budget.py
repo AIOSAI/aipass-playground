@@ -1,11 +1,11 @@
 # =================== AIPass ====================
 # Name: comment_budget.py
-# Version: 1.5.2
+# Version: 1.6.0
 # Description: Comment budget — measures every edit's comment share (PostToolUse)
 # Branch: hooks
 # Layer: apps/handlers/lifecycle
 # Created: 2026-10-16
-# Modified: 2026-11-22
+# Modified: 2026-12-03
 # =============================================
 
 """Measures an edited file's comment share and tells the agent when it is over budget (docs/comments.md)."""
@@ -22,7 +22,7 @@ from pathlib import Path
 from aipass.prax import append_jsonl, branch_state_root
 from aipass.prax import logger
 from aipass.hooks.apps.handlers.json import json_handler
-from aipass.hooks.apps.handlers.lifecycle.auto_fix import _scratch_ground
+from aipass.hooks.apps.handlers.lifecycle.auto_fix import _outside_projects, _scratch_ground
 
 EDIT_TOOLS = {"Edit", "Write", "MultiEdit", "NotebookEdit"}
 CONTEXT_CAP = 700
@@ -127,6 +127,8 @@ def _judge(hook_data: dict, tool_name: str, tool_input: dict, file_path: str) ->
     scratch = _scratch_ground(file_path)
     if scratch:
         return f"skipped: {scratch} is scratch"
+    if _outside_projects(file_path):
+        return "skipped: outside every AIPass project"
     path = Path(file_path)
     if not path.is_file():
         return None

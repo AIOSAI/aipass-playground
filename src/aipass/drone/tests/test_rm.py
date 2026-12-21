@@ -1,9 +1,9 @@
 # =================== AIPass ====================
 # Name: test_rm.py
-# Description: drone rm: containment, carve-outs, the sibling fence, the admin crossing and the Desktop
-# Version: 1.7.0
+# Description: drone rm: containment, carve-outs, the sibling fence, the admin crossing, the Desktop, loose paths and --project
+# Version: 1.8.0
 # Created: 2026-06-02
-# Modified: 2026-11-28
+# Modified: 2026-12-21
 # =============================================
 
 """Tests for apps/modules/rm.py and the rm_handler containment it drives."""
@@ -14,6 +14,7 @@
 # sentry: no-test-needed(covered_elsewhere) — rm from a deleted working directory, pinned in tests/test_no_cwd_sweep.py
 # sentry: no-test-needed(covered_elsewhere) — the move to .archive, --stale and the dot guard, pinned in tests/test_rm_archive.py, tests/test_rm_stale.py and tests/test_rm_dot.py
 
+import json
 import os
 import shutil
 import sys
@@ -26,6 +27,7 @@ import pytest
 from aipass.drone.apps.handlers import rm_handler
 from aipass.drone.apps.handlers.rm_handler import (
     DOT_FLAG,
+    PROJECT_FLAG,
     check_carveouts,
     check_containment,
     get_allowed_roots,
@@ -987,7 +989,7 @@ class TestTheVerifiedAdminIsNotRefusedByLocation:
         assert (other_project / ".archive" / ".ai_mail.local" / "x.json").is_file()
         assert rm_ledger(tmp_path)[0]["exemption"] == "elsewhere+admin+dot"
 
-    def test_an_empty_dot_git_folder_does_not_make_a_project(self, other_project, monkeypatch):
+    def test_an_empty_dot_git_folder_does_not_make_a_project(self, other_project, monkeypatch, tmp_path):
         """A sandbox mounts an empty .git in each writable root: that is no repository."""
         rail_answers(monkeypatch, True)
         loose = Path.home() / "mounted"
@@ -997,19 +999,18 @@ class TestTheVerifiedAdminIsNotRefusedByLocation:
 
         ((_, ok, message),) = safe_delete([str(target)])
 
-        assert ok is False
-        assert "in no project" in message
-        assert target.read_text(encoding="utf-8") == "stays"
+        assert ok is True, message
+        assert rm_ledger(tmp_path)[0]["exemption"] == "loose+admin"
 
-    @pytest.mark.parametrize("where", ["provider", "loose", "outside_home"])
-    def test_the_admin_is_refused_provider_folders_a_path_in_no_project_and_beyond_the_home(
+    @pytest.mark.parametrize("where", ["provider", "hidden", "outside_home"])
+    def test_the_admin_is_refused_provider_folders_a_hidden_home_folder_and_beyond_the_home(
         self, other_project, monkeypatch, tmp_path_factory, where
     ):
         rail_answers(monkeypatch, True)
         home = Path.home()
         spots = {
             "provider": (home / ".claude" / "settings.json", "provider settings"),
-            "loose": (home / "loose" / "file.txt", "in no project"),
+            "hidden": (home / ".ssh" / "id_ed25519", "hidden home folder"),
             "outside_home": (tmp_path_factory.mktemp("beyond") / "file.txt", "outside the owner's home"),
         }
         target, refusal = spots[where]
@@ -1095,17 +1096,17 @@ class TestTheVerifiedAdminWorksOnTheOwnersDesktop:
         assert target.is_file()
         assert rm_ledger(tmp_path)[0]["outcome"] == "refused"
 
-    def test_the_desktop_is_the_xdg_setting_not_a_folder_named_desktop(self, desktop, monkeypatch):
+    def test_the_desktop_is_the_xdg_setting_not_a_folder_named_desktop(self, desktop, monkeypatch, tmp_path):
         rail_answers(monkeypatch, True)
         target = Path.home() / "Desktop" / "notes.md"
         target.parent.mkdir()
-        target.write_text("stays", encoding="utf-8")
+        target.write_text("loose", encoding="utf-8")
 
         ((_, ok, message),) = safe_delete([str(target)])
 
-        assert ok is False
-        assert "in no project" in message
-        assert target.read_text(encoding="utf-8") == "stays"
+        assert ok is True, message
+        assert "on the owner's Desktop" not in message
+        assert rm_ledger(tmp_path)[0]["exemption"] == "loose+admin"
 
     def test_without_a_setting_the_desktop_is_the_desktop_folder_in_the_home(self, desktop, monkeypatch, tmp_path):
         rail_answers(monkeypatch, True)
@@ -1120,18 +1121,174 @@ class TestTheVerifiedAdminWorksOnTheOwnersDesktop:
         assert (Path.home() / "Desktop" / ".archive" / "notes.md").is_file()
         assert rm_ledger(tmp_path)[0]["exemption"] == "desktop+admin"
 
-    def test_a_desktop_set_to_the_home_opens_nothing(self, desktop, monkeypatch):
+    def test_a_desktop_set_to_the_home_makes_no_desktop(self, desktop, monkeypatch, tmp_path):
         """xdg-user-dirs points a disabled Desktop at the home itself."""
         rail_answers(monkeypatch, True)
         (Path.home() / ".config" / "user-dirs.dirs").write_text('XDG_DESKTOP_DIR="$HOME/"\n', encoding="utf-8")
-        target = Path.home() / "loose.txt"
-        target.write_text("stays", encoding="utf-8")
+
+        ((_, ok, message), (_, home_ok, _)) = safe_delete([str(desktop / "shapes" / "notes.md"), str(Path.home())])
+
+        assert ok is True, message
+        assert "on the owner's Desktop" not in message
+        assert home_ok is False
+        assert rm_ledger(tmp_path)[0]["exemption"] == "loose+admin"
+
+
+@pytest.fixture()
+def packages(other_project):
+    """A folder in the owner's home holding repositories, none itself: a live repo, a retired copy, a loose file."""
+    packages = Path.home() / "packages"
+    for repo in ("live", "retired"):
+        (packages / repo / ".git").mkdir(parents=True)
+        (packages / repo / ".git" / "HEAD").write_text("ref: refs/heads/main\n", encoding="utf-8")
+        (packages / repo / "README.md").write_text(repo, encoding="utf-8")
+    (packages / "scratch.py").write_text("scratch", encoding="utf-8")
+    return packages
+
+
+class TestTheVerifiedAdminCleansWhereNoProjectIs:
+    def test_the_admin_moves_a_loose_file_beside_projects_into_the_archive_beside_it(
+        self, packages, monkeypatch, tmp_path
+    ):
+        rail_answers(monkeypatch, True)
+
+        ((_, ok, message),) = safe_delete([str(packages / "scratch.py")])
+
+        assert ok is True, message
+        assert "in no project" in message
+        assert (packages / ".archive" / "scratch.py").read_text(encoding="utf-8") == "scratch"
+        assert (record := rm_ledger(tmp_path)[0])["outcome"] == "moved" and record["exemption"] == "loose+admin"
+
+    def test_a_citizen_is_refused_a_loose_file_by_location(self, packages, tmp_path):
+        ((_, ok, message),) = safe_delete([str(packages / "scratch.py")])
+
+        assert ok is False
+        assert "outside allowed roots" in message
+        assert (packages / "scratch.py").is_file()
+        assert rm_ledger(tmp_path)[0]["outcome"] == "refused"
+
+    def test_a_folder_holding_a_project_stays_even_with_project(self, packages, monkeypatch):
+        rail_answers(monkeypatch, True)
+
+        ((_, ok, message),) = safe_delete([PROJECT_FLAG, str(packages)])
+
+        assert ok is False
+        assert f"holds the project {packages / 'live'}" in message
+        assert (packages / "retired" / "README.md").is_file()
+
+    def test_a_folder_whose_only_project_is_archived_moves(self, packages, monkeypatch, tmp_path):
+        rail_answers(monkeypatch, True)
+        safe_delete([PROJECT_FLAG, str(packages / "retired")])
+        (packages / "live").rename(Path.home() / "live")
+
+        ((_, ok, message),) = safe_delete([str(packages)])
+
+        assert ok is True, message
+        assert (Path.home() / ".archive" / "packages" / ".archive" / "retired" / ".git" / "HEAD").is_file()
+        assert rm_ledger(tmp_path)[-1]["exemption"] == "loose+admin"
+
+    @pytest.mark.parametrize(
+        ("relative", "refusal"),
+        [
+            (("loose", ".trinity"), "inside .trinity/"),
+            (("loose", ".aipass", "kept"), "inside .aipass/"),
+            (("loose", ".archive", "old.md"), "inside .archive/"),
+            (("aside", "citizen"), "sibling branch citizen/"),
+            (("loose", ".env"), "dot name"),
+        ],
+    )
+    def test_every_guard_still_holds_for_the_admin_where_no_project_is(self, packages, monkeypatch, relative, refusal):
+        rail_answers(monkeypatch, True)
+        home = Path.home()
+        (home / "aside" / "citizen" / ".trinity").mkdir(parents=True)
+        for spot in (("loose", ".trinity", "kept"), ("loose", ".aipass", "kept"), ("loose", ".archive", "old.md")):
+            home.joinpath(*spot).parent.mkdir(parents=True, exist_ok=True)
+            home.joinpath(*spot).write_text("kept", encoding="utf-8")
+        (home / "loose" / ".env").write_text("kept", encoding="utf-8")
+        target = home.joinpath(*relative)
 
         ((_, ok, message),) = safe_delete([str(target)])
 
         assert ok is False
-        assert "in no project" in message
-        assert target.read_text(encoding="utf-8") == "stays"
+        assert refusal in message
+        assert target.exists()
+
+
+class TestTheVerifiedAdminMovesAWholeProjectWithTheProjectFlag:
+    def test_a_project_folder_moves_whole_into_the_archive_beside_it_only_with_the_flag(
+        self, packages, monkeypatch, tmp_path
+    ):
+        rail_answers(monkeypatch, True)
+        retired = packages / "retired"
+
+        ((_, bare_ok, bare),) = safe_delete([str(retired)])
+        ((_, ok, message),) = safe_delete([str(retired), PROJECT_FLAG])
+
+        assert bare_ok is False and "root directory itself" in bare and PROJECT_FLAG in bare
+        assert ok is True, message
+        assert f"a whole project by {PROJECT_FLAG}" in message
+        assert not retired.exists()
+        assert (packages / ".archive" / "retired" / ".git" / "HEAD").is_file()
+        assert (packages / "live" / "README.md").is_file()
+        assert [r["outcome"] for r in rm_ledger(tmp_path)] == ["refused", "moved"]
+        assert rm_ledger(tmp_path)[1]["exemption"] == "project+admin"
+
+    def test_a_citizen_with_the_flag_is_still_refused_by_location(self, packages):
+        ((_, ok, message),) = safe_delete([PROJECT_FLAG, str(packages / "retired")])
+
+        assert ok is False
+        assert "outside allowed roots" in message
+        assert (packages / "retired" / "README.md").is_file()
+
+    def test_a_project_holding_a_citizen_stays(self, packages, monkeypatch):
+        rail_answers(monkeypatch, True)
+        (packages / "retired" / "src" / "vera" / ".trinity").mkdir(parents=True)
+
+        ((_, ok, message),) = safe_delete([PROJECT_FLAG, str(packages / "retired")])
+
+        assert ok is False
+        assert "contains citizen vera/" in message
+        assert (packages / "retired" / "README.md").is_file()
+
+    def test_a_dot_named_project_still_needs_dot(self, packages, monkeypatch):
+        rail_answers(monkeypatch, True)
+        hidden = packages / ".retired"
+        (packages / "retired").rename(hidden)
+
+        ((_, ok, message),) = safe_delete([PROJECT_FLAG, str(hidden)])
+        ((_, dot_ok, dot_message),) = safe_delete([PROJECT_FLAG, DOT_FLAG, str(hidden)])
+
+        assert ok is False and "dot name" in message
+        assert dot_ok is True, dot_message
+        assert (packages / ".archive" / ".retired" / "README.md").is_file()
+
+    @pytest.mark.parametrize("live", ["aipass_home", "declared_root", "seat_project"])
+    def test_a_project_that_is_or_holds_a_live_root_stays(self, packages, monkeypatch, live):
+        rail_answers(monkeypatch, True)
+        retired = packages / "retired"
+        (retired / "inner").mkdir()
+        aipass_home = Path.home() / "aipass_home"
+        aipass_home.mkdir()
+        monkeypatch.setenv("AIPASS_HOME", str(aipass_home))
+        if live == "aipass_home":
+            monkeypatch.setenv("AIPASS_HOME", str(retired / "inner"))
+        elif live == "declared_root":
+            roots = {"roots": [{"path": str(retired / "inner"), "status": "active"}]}
+            (aipass_home / "AIPASS_ROOTS.json").write_text(json.dumps(roots), encoding="utf-8")
+        else:
+            monkeypatch.setattr(rm_handler, "find_project_root", lambda: retired / "inner")
+
+        ((_, ok, message),) = safe_delete([PROJECT_FLAG, str(retired)])
+
+        assert ok is False
+        assert "is or holds" in message
+        assert (retired / "README.md").is_file()
+
+    def test_the_flag_alone_names_no_path(self):
+        ((path, ok, message),) = safe_delete([PROJECT_FLAG])
+
+        assert (path, ok) == (PROJECT_FLAG, False)
+        assert "names no path" in message
 
 
 class TestACitizenMovesOnlyInsideItsOwnBranch:

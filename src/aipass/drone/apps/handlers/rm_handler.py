@@ -1,9 +1,9 @@
 # =================== AIPass ====================
 # Name: rm_handler.py
 # Description: Contained safe-delete: in-tree targets move to the local .archive
-# Version: 1.12.0
+# Version: 1.13.0
 # Created: 2026-06-02
-# Modified: 2026-11-28
+# Modified: 2026-12-21
 # =============================================
 
 """Contained safe-delete handler.
@@ -28,6 +28,7 @@ from typing import Any
 from aipass.prax import logger
 from aipass.drone.apps.handlers import deletion_log
 from aipass.drone.apps.handlers.git import repo_door
+from aipass.drone.apps.handlers.registry_handler import resolve_aipass_home
 from aipass.drone.apps.handlers.router_handler import caller_cwd, find_project_root, registry_named_entries
 from aipass.drone.apps.handlers.json import json_handler
 
@@ -47,6 +48,11 @@ ELSEWHERE_EXEMPTION = "elsewhere"
 # The owner's ruling: his Desktop is a scratch area, open to the verified admin seat though it is no project.
 DESKTOP_EXEMPTION = "desktop"
 _DESKTOP_SETTING = re.compile(r'^XDG_DESKTOP_DIR="(.*)"', re.MULTILINE)
+# The owner's ruling: the verified admin seat cleans below his home where no project is.
+LOOSE_EXEMPTION = "loose"
+# The owner's ruling: a retired project folder moves whole, for the verified admin seat, asked in so many words.
+PROJECT_FLAG = "--project"
+PROJECT_EXEMPTION = "project"
 # The provider settings folders are the owner's by standing rule, refused to every seat.
 _PROVIDER_DIRS = (".claude", ".codex")
 _EXEMPTION_NOTES = {
@@ -54,6 +60,8 @@ _EXEMPTION_NOTES = {
     DOT_EXEMPTION: f"dot guard lifted by {DOT_FLAG}",
     ELSEWHERE_EXEMPTION: "in another project",
     DESKTOP_EXEMPTION: "on the owner's Desktop",
+    LOOSE_EXEMPTION: "in no project",
+    PROJECT_EXEMPTION: f"a whole project by {PROJECT_FLAG}",
 }
 SIBLING_NEXT_STEP = " — not yours to remove: mail @devpulse the path and why"
 OWN_BRANCH_NEXT_STEP = (
@@ -294,33 +302,83 @@ def check_containment(path: Path, roots: list[Path]) -> tuple[bool, str]:
     return False, (f"Path {path} is outside allowed roots.\n  Allowed: {allowed_str}")
 
 
-def elsewhere_project(resolved: Path) -> tuple[Path | None, str]:
-    """The project *resolved* sits in, for the verified admin outside the allowed roots; ``(None, why)`` when none.
+def elsewhere_project(resolved: Path, whole: bool = False) -> tuple[Path | None, str, str]:
+    """Where the admin's target outside the allowed roots is judged: ``(root, exemption, "")`` or ``(None, "", why)``.
 
-    A project is the nearest folder below the owner's home holding a ``*_REGISTRY.json`` or ``.git``;
-    in no project, the owner's Desktop stands in for one (``owner_desktop()``). The project root itself, the provider settings folders and anything beyond the home are refused.
+    In a project (the nearest folder below the owner's home holding a ``*_REGISTRY.json`` or ``.git``) it is judged
+    against that project; the project folder itself only with *whole* (``--project``), never one holding a live root.
+    In no project: the owner's Desktop, else the home, stands in, and a folder holding a project stays.
+    Refused: the home itself, beyond it, the provider settings, and in no project a hidden home folder.
     """
     home = Path.home().resolve()
     if not resolved.is_relative_to(home) or resolved == home:
-        return None, f"Refused: {resolved} is outside the owner's home {home}, refused to every seat"
+        return None, "", f"Refused: {resolved} is outside the owner's home {home}, refused to every seat"
     for name in _PROVIDER_DIRS:
         if resolved.is_relative_to(home / name):
-            return None, f"Refused: {resolved} is in the provider settings folder ~/{name}, the owner's alone"
+            return None, "", f"Refused: {resolved} is in the provider settings folder ~/{name}, the owner's alone"
     for folder in [resolved, *resolved.parents]:
         if folder == home:
             break
-        git = folder / ".git"
-        # A sandbox mounts an empty .git in each writable root; a worktree's .git is a file.
-        if registry_named_entries(folder) or git.is_file() or (git.is_dir() and any(git.iterdir())):
-            if folder == resolved:
-                return None, f"Refusing to delete root directory itself: {resolved}"
-            return folder, ""
+        if not _is_project(folder):
+            continue
+        if folder != resolved:
+            return folder, ELSEWHERE_EXEMPTION, ""
+        if not whole:
+            hint = f"the verified admin seat moves a whole project with {PROJECT_FLAG}"
+            return None, "", f"Refusing to delete root directory itself: {resolved} — {hint}"
+        live = _live_root_refusal(resolved)
+        return (None, "", live) if live else (home, PROJECT_EXEMPTION, "")
     desktop = owner_desktop(home)
     if desktop is not None and resolved.is_relative_to(desktop):
         if resolved == desktop:
-            return None, f"Refusing to delete root directory itself: {resolved}"
-        return desktop, ""
-    return None, f"Refused: {resolved} is in no project (no *_REGISTRY.json or .git above it below {home})"
+            return None, "", f"Refusing to delete root directory itself: {resolved}"
+        return desktop, DESKTOP_EXEMPTION, ""
+    hidden = resolved.relative_to(home).parts[0]
+    if hidden.startswith("."):
+        why = f"Refused: {resolved} is in ~/{hidden}, a hidden home folder (settings, keys, secrets), the owner's"
+        return None, "", why
+    held = _project_inside(resolved)
+    return (None, "", held) if held else (home, LOOSE_EXEMPTION, "")
+
+
+def _is_project(folder: Path) -> bool:
+    """True when *folder* holds a ``*_REGISTRY.json`` or a real ``.git``."""
+    git = folder / ".git"
+    # A sandbox mounts an empty .git in each writable root; a worktree's .git is a file.
+    return bool(registry_named_entries(folder)) or git.is_file() or (git.is_dir() and any(git.iterdir()))
+
+
+def _project_inside(folder: Path) -> str | None:
+    """Why *folder*, in no project, stays because a project sits below it, or None; an unlistable folder stays too."""
+    if folder.is_symlink() or not folder.is_dir():
+        return None
+    unreadable: list[OSError] = []
+    for dirpath, dirnames, _filenames in os.walk(folder, onerror=unreadable.append):
+        if _is_project(Path(dirpath)):
+            return f"Refused: {folder} holds the project {dirpath} — a project moves whole, alone, with {PROJECT_FLAG}"
+        # A project already in a .archive is retired: moving it again, with its holder, loses nothing.
+        dirnames[:] = sorted(name for name in dirnames if name not in (".git", ARCHIVE_DIR))
+    if unreadable:
+        return f"Refused: cannot verify {folder} holds no project — {unreadable[0].filename} is unreadable"
+    return None
+
+
+def _live_root_refusal(folder: Path) -> str | None:
+    """Why a whole *folder* stays: it is or holds the AIPass home, a declared root or the project the seat stands in."""
+    aipass_home = resolve_aipass_home().path
+    live = [("the project this seat stands in", find_project_root()), ("the AIPass home", aipass_home)]
+    if aipass_home is not None:
+        try:
+            from aipass.memory import declared_roots
+
+            live += [("a declared root", root) for root in declared_roots(aipass_home)]
+        except Exception as exc:
+            logger.warning("rm: declared roots unreadable, %s stays: %s", folder, exc)
+            return f"Refused: cannot read the declared roots to clear {folder} ({exc})"
+    for what, root in live:
+        if root is not None and Path(root).resolve().is_relative_to(folder):
+            return f"Refused: {folder} is or holds {what} ({root}), live"
+    return None
 
 
 def owner_desktop(home: Path) -> Path | None:
@@ -338,13 +396,14 @@ def owner_desktop(home: Path) -> Path | None:
 def safe_delete(paths: list[str]) -> list[tuple[str, bool, str]]:
     """Delete *paths* with containment checks; a refused path does not block others.
 
-    ``--dot`` in any slot asks to lift the dot guard, which only the verified admin seat may.
+    ``--dot`` lifts the dot guard and ``--project`` asks for a whole project folder, in any slot; the
+    verified admin seat's alone.
     """
-    lift_dot = DOT_FLAG in paths
-    targets = [path for path in paths if path != DOT_FLAG]
-    if lift_dot and not targets:
-        return [(DOT_FLAG, False, f"{DOT_FLAG} names no path: drone rm {DOT_FLAG} <path>")]
-    return _safe_delete_direct(targets, lift_dot)
+    flags = [flag for flag in (DOT_FLAG, PROJECT_FLAG) if flag in paths]
+    targets = [path for path in paths if path not in flags]
+    if flags and not targets:
+        return [(flag, False, f"{flag} names no path: drone rm {flag} <path>") for flag in flags]
+    return _safe_delete_direct(targets, DOT_FLAG in flags, whole=PROJECT_FLAG in flags)
 
 
 def _record(outcome: str, path_str: str, resolved: Path | None, reason: str, **fields: Any) -> tuple:
@@ -367,7 +426,7 @@ def _refuse(path_str: str, resolved: Path | None, reason: str, shown: str, **fie
     return path_str, False, _shown(shown, RECORDED_LINE)
 
 
-def _safe_delete_direct(paths: list[str], lift_dot: bool) -> list[tuple[str, bool, str]]:
+def _safe_delete_direct(paths: list[str], lift_dot: bool, *, whole: bool = False) -> list[tuple[str, bool, str]]:
     """Delete paths directly (unsandboxed mode — current behavior)."""
     roots = get_allowed_roots()
     if not roots:
@@ -409,10 +468,8 @@ def _safe_delete_direct(paths: list[str], lift_dot: bool) -> list[tuple[str, boo
         judged_root, elsewhere = project_root, None
         allowed, reason = check_containment(resolved, roots)
         if not allowed and not any(resolved.is_relative_to(root) for root in roots) and seat.is_admin("location"):
-            judged_root, reason = elsewhere_project(resolved)
+            judged_root, elsewhere, reason = elsewhere_project(resolved, whole)
             allowed = judged_root is not None
-            on_desktop = allowed and judged_root == owner_desktop(Path.home().resolve())
-            elsewhere = DESKTOP_EXEMPTION if on_desktop else ELSEWHERE_EXEMPTION
         if not allowed:
             results.append(_refuse(path_str, resolved, reason, _shown(reason, resolved), target=target))
             continue

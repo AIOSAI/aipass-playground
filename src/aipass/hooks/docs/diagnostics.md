@@ -85,6 +85,14 @@ directory below a `claude-<uid>` one), runs no check, records nothing, and print
 recorded error would block the seat's next edit. Git-ignored
 paths are deliberately NOT skipped: `.trinity/` is ignored, and its JSON is what the corruption check guards.
 
+**A file outside every AIPass project is not judged.** auto_fix asks `write_ownership.project_of` whether a project
+registry (`*_REGISTRY.json`) sits in the edited file's directory or any directory above it. When none does, the edit
+runs no check, records nothing, and prints nothing: not the sentry rows, not ruff, not pyright, not the syntax
+or JSON checks. The harness's standards are an AIPass project's own rules, and a folder outside every project
+does not follow them. Nothing is placed in that folder to say so. This checkout, an exterior project and a
+declared-root citizen each sit under a registry, so they are judged as before. A directory above the file that
+cannot be listed raises `ProjectUnreadable`, which the engine logs, and the edit goes unjudged.
+
 ## The injection ledger — what a seat was told, per turn
 
 `apps/modules/injection_ledger.py` writes one JSONL line per engine dispatch that

@@ -1,9 +1,9 @@
 # =================== AIPass ====================
 # Name: git_module.py
 # Description: Git workflow module — PR, status, sync, lock management
-# Version: 1.21.2
+# Version: 1.22.0
 # Created: 2026-03-17
-# Modified: 2026-11-26
+# Modified: 2026-12-09
 # =============================================
 
 """
@@ -49,6 +49,7 @@ from aipass.drone.apps.handlers.git import (
     tag_handler,
     remote_handler,
     repo_door,
+    repo_create_handler,
     issue_signing,
     issue_view,
     help_pages,
@@ -193,6 +194,8 @@ def handle_command(command: str | None = None, args: list[str] | None = None) ->
         or (command == "release" and repo_flag.args[:1] == ["edit"])
     ):
         return _handle_repo_door(command, repo_flag)
+    if command == "repo":
+        return repo_create_handler.repo_command(args)
 
     cmd: str = command
     if cmd == "tag" and (not args or args[0] == "--list"):
@@ -430,6 +433,8 @@ def _run_door_verb(command: str, args: list[str], repo_root: Path) -> dict:
         return repo_door.fetch_report(repo_root)
     if command == "sync":
         return repo_door.sync_fast_forward(repo_root)
+    if command == "merge-upstream" and args == [repo_door.UNRELATED_FLAG]:
+        return repo_door.join_unrelated(repo_root)
     if command == "merge-upstream":
         theirs, refusal = repo_door.theirs_paths(args, repo_root)
         if refusal:
@@ -1333,14 +1338,7 @@ def _handle_unlock(args: list[str]) -> dict:
 
 
 def get_help(command: str | None = None) -> str:
-    """Return help text for the git module.
-
-    Args:
-        command: Optional specific subcommand to get help for.
-
-    Returns:
-        Help text string.
-    """
+    """Help text for the git module: *command*'s own page, or the whole page when None."""
     if command in _GH_PASSTHROUGH_COMMANDS:
         return _gh_verb_help(command)
     return help_pages.page(command)

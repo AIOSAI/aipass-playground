@@ -1,9 +1,9 @@
 # =================== AIPass ====================
 # Name: test_docker.py
-# Description: drone docker: the base Dockerfile, the argv per verb and option, names, refusals, exit 2
-# Version: 1.1.0
+# Description: drone docker: the base Dockerfile, the argv per verb and option, names, volumes, exec, refusals
+# Version: 1.2.0
 # Created: 2026-11-24
-# Modified: 2026-12-02
+# Modified: 2026-12-03
 # =============================================
 
 """Tests for apps/modules/docker.py and the docker_handler it drives."""
@@ -202,7 +202,7 @@ class TestBaseImage:
         assert text.startswith("FROM ubuntu:26.04\n")
         pkgs = "python3 python3-venv python3-pip pipx git curl ca-certificates nodejs npm tmux ripgrep jq".split()
         assert set(pkgs) <= set(text.split())
-        assert "useradd -m -s /bin/bash aipass" in text
+        assert f"useradd -m -s /bin/bash -u {os.getuid()} -g {os.getgid()} aipass" in text
         assert "git config --system --add safe.directory '*'" in text
         assert "USER aipass\n" in text and f"WORKDIR {BOX}\n" in text
         assert f"ENV PATH={BOX}/.local/bin:{BOX}/aipass-venv/bin:{BOX}/.opencode/bin:$PATH" in text
@@ -355,6 +355,14 @@ class TestRunArgv:
             f"aipass-login-opencode:{BOX}/.config/opencode",
         ]
         assert not [v for v in vols if v.startswith(("/", "~"))]
+
+    def test_login_hands_the_sign_in_dirs_to_the_box_user_before_the_script(self, fake: FakeDocker) -> None:
+        docker.run("bare", ["--image", "ubuntu:26.04", "--login", "--", "true"])
+        dirs = [f"{BOX}/.claude", f"{BOX}/.codex", f"{BOX}/.config/opencode"]
+        assert fake.execs() == [
+            ["docker", "exec", "-u", "root", "aipass-bare-1", "chown", "-R", "aipass:", *dirs],
+            ["docker", "exec", "aipass-bare-1", "bash", "-lc", "true"],
+        ]
 
     def test_name_overrides_and_is_still_recorded(self, fake: FakeDocker) -> None:
         docker.run("bare", ["--image", "ubuntu:26.04", "--name", "trial"])
@@ -809,6 +817,154 @@ class TestLoginVolumes:
     def test_rm_login_with_none_says_so(self, fake: FakeDocker, capsys: pytest.CaptureFixture) -> None:
         assert docker.run("rm", ["--login"]) == 0
         assert "no login volumes to remove" in capsys.readouterr().out
+
+
+class TestHostIds:
+    def test_the_box_user_takes_the_host_ids_and_the_base_user_at_that_id_goes(
+        self, fake: FakeDocker, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setattr(docker_handler, "host_ids", lambda: (4242, 4343))
+        fake.image_cached = False
+        assert docker.run("bare", ["--image", "ubuntu:26.04", "--", "true"]) == 0
+        text = fake.dockerfile
+        assert "useradd -m -s /bin/bash -u 4242 -g 4343 aipass" in text
+        assert "for u in ubuntu $(getent passwd 4242 | cut -d: -f1)" in text
+        assert '[ "$u" != root ] && id -u "$u" >/dev/null 2>&1; then userdel -r "$u"' in text
+        assert "(getent group 4343 >/dev/null || groupadd -g 4343 aipass)" in text
+
+    def test_another_host_id_makes_a_cached_base_stale(self, fake: FakeDocker, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setattr(docker_handler, "host_ids", lambda: (1000, 1000))
+        fake.stamp = docker_handler.base_stamp("ubuntu:26.04")
+        monkeypatch.setattr(docker_handler, "host_ids", lambda: (1001, 1000))
+        assert docker.run("bare", ["--image", "ubuntu:26.04", "--", "true"]) == 0
+        assert [c for c in fake.calls if c[:2] == ["docker", "build"]]
+
+
+class TestWritableMount:
+    def test_mount_rw_binds_writable_beside_a_read_only_mount_and_the_row_says_which(
+        self, fake: FakeDocker, tmp_path: Path
+    ) -> None:
+        data, work = tmp_path / "data", tmp_path / "work"
+        data.mkdir()
+        work.mkdir()
+        assert docker.run("bare", ["--image", "ubuntu:26.04", "--mount", str(data), "--mount-rw", str(work)]) == 0
+        argv = fake.runs()[0]
+        vols = [argv[i + 1] for i, a in enumerate(argv) if a == "-v"]
+        assert vols == [f"{data.resolve()}:/mnt/data:ro", f"{work.resolve()}:/mnt/work:rw"]
+        row = ledger_rows()[0]
+        assert (row["mounts"], row["writable"]) == ([str(data.resolve())], [str(work.resolve())])
+
+    @pytest.mark.parametrize("rel", ["", "src", ".."])
+    def test_mount_rw_refuses_the_aipass_tree_inside_it_and_holding_it(
+        self,
+        fake: FakeDocker,
+        monkeypatch: pytest.MonkeyPatch,
+        tmp_path: Path,
+        capsys: pytest.CaptureFixture,
+        rel: str,
+    ) -> None:
+        tree = tmp_path / "projects" / "aipass"
+        (tree / "src").mkdir(parents=True)
+        monkeypatch.setenv("AIPASS_HOME", str(tree))
+        assert docker.run("bare", ["--image", "ubuntu:26.04", "--mount-rw", str(tree / rel)]) == 1
+        assert "a box never writes the AIPass that runs this machine" in capsys.readouterr().err
+        assert fake.calls == []
+
+    def test_the_aipass_tree_still_mounts_read_only(
+        self, fake: FakeDocker, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    ) -> None:
+        tree = tmp_path / "aipass"
+        tree.mkdir()
+        monkeypatch.setenv("AIPASS_HOME", str(tree))
+        assert docker.run("bare", ["--image", "ubuntu:26.04", "--mount", str(tree), "--", "true"]) == 0
+
+    def test_mount_rw_refuses_a_credential_holder_by_its_own_flag(
+        self, fake: FakeDocker, tmp_path: Path, capsys: pytest.CaptureFixture
+    ) -> None:
+        assert docker.run("bare", ["--image", "ubuntu:26.04", "--mount-rw", str(tmp_path / "home")]) == 1
+        err = capsys.readouterr().err
+        assert "--mount-rw" in err and "host credentials never enter a box" in err
+        assert fake.calls == []
+
+
+class TestHomeVolume:
+    def test_home_puts_the_box_home_on_its_named_volume_and_records_it(self, fake: FakeDocker) -> None:
+        assert docker.run("bare", ["--image", "ubuntu:26.04", "--keep", "--home", "--name", "work", "--", "true"]) == 0
+        argv = fake.runs()[0]
+        assert [argv[i + 1] for i, a in enumerate(argv) if a == "-v"] == [f"aipass-home-work:{BOX}"]
+        assert ledger_rows()[0]["home"] == "aipass-home-work"
+
+    def test_rm_leaves_the_home_volume_and_rm_home_removes_it_and_records_it(self, fake: FakeDocker) -> None:
+        seed({"event": "created", "name": "work", "verb": "bare", "kept": True})
+        fake.live = {"work": "exited"}
+        fake.volumes = ["aipass-home-work"]
+        assert docker.run("rm", ["work"]) == 0
+        assert not [c for c in fake.calls if c[1] == "volume" and c[2] == "rm"]
+        assert docker.run("rm", ["--home", "work"]) == 0
+        assert [c for c in fake.calls if c[1] == "volume" and c[2] == "rm"] == [
+            ["docker", "volume", "rm", "aipass-home-work"]
+        ]
+        row = ledger_rows()[-1]
+        assert (row["event"], row["volume"]) == ("home_removed", "aipass-home-work")
+
+    def test_rm_home_of_an_absent_volume_is_refused_and_removes_nothing(
+        self, fake: FakeDocker, capsys: pytest.CaptureFixture
+    ) -> None:
+        fake.volumes = ["aipass-login-claude"]
+        assert docker.run("rm", ["--home", "work"]) == 1
+        assert "no home volume aipass-home-work" in capsys.readouterr().err
+        assert not [c for c in fake.calls if c[1] == "volume" and c[2] == "rm"]
+
+    def test_dockers_refusal_of_a_home_in_use_passes_through_unrecorded(
+        self, fake: FakeDocker, capsys: pytest.CaptureFixture
+    ) -> None:
+        fake.volumes = ["aipass-home-work"]
+        fake.volume_rm = (1, "", "Error response from daemon: remove aipass-home-work: volume is in use")
+        assert docker.run("rm", ["--home", "work"]) == 1
+        assert "volume is in use" in capsys.readouterr().err
+        assert not docker_handler.ledger_path().exists()
+
+    def test_list_names_a_home_volume_apart_from_the_login_ones(
+        self, fake: FakeDocker, capsys: pytest.CaptureFixture
+    ) -> None:
+        fake.volumes = ["aipass-home-work", "unrelated"]
+        assert docker.run("list", []) == 0
+        out = capsys.readouterr().out
+        assert "home volume  aipass-home-work" in out and "no login volumes" in out
+        assert "unrelated" not in out
+
+
+class TestExec:
+    def test_exec_starts_a_stopped_box_runs_the_command_and_stops_it_with_its_exit_code(self, fake: FakeDocker) -> None:
+        seed({"event": "created", "name": "work", "verb": "bare", "kept": True})
+        fake.live = {"work": "exited"}
+        fake.exec_result = (3, "", "")
+        assert docker.run("exec", ["work", "--", "make test"]) == 3
+        assert [c for c in fake.calls if c[1] in ("start", "exec", "stop")] == [
+            ["docker", "start", "work"],
+            ["docker", "exec", "work", "bash", "-lc", "make test"],
+            ["docker", "stop", "-t", "1", "work"],
+        ]
+        assert fake.live["work"] == "exited"
+
+    def test_exec_in_a_running_box_leaves_it_running_and_keeps_quoting(self, fake: FakeDocker) -> None:
+        seed({"event": "created", "name": "work", "verb": "bare", "kept": True})
+        fake.live = {"work": "running"}
+        assert docker.run("exec", ["work", "bash", "-c", "echo a b"]) == 0
+        assert fake.verbs() == ["exec"]
+        assert script_of(fake.execs()[0]) == "bash -c 'echo a b'"
+        assert fake.live["work"] == "running"
+
+    def test_exec_refuses_a_foreign_name_and_a_missing_command(
+        self, fake: FakeDocker, capsys: pytest.CaptureFixture
+    ) -> None:
+        fake.live = {"postgres": "running"}
+        assert docker.run("exec", ["postgres", "--", "true"]) == 1
+        seed({"event": "created", "name": "work", "verb": "bare", "kept": True})
+        assert docker.run("exec", ["work", "--"]) == 1
+        err = capsys.readouterr().err
+        assert "drone docker did not make postgres" in err and "needs a command" in err
+        assert not [c for c in fake.calls if c[1] in ("start", "exec")]
 
 
 class TestDockerMissing:

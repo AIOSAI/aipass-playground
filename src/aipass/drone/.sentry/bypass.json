@@ -188,11 +188,20 @@
       "reason": "Two FileExistsError handlers that are the design, not a default: an .archive already there is the common case (mkdir is tried first because a check-then-mkdir races), and a name already taken in the .archive moves on to the next free name, never over it. Neither hides a failure: any other OSError raises to _move_to_archive and the broker, which record outcome failed at ERROR; running out of names raises FileExistsError."
     },
     {
+      "file": "tests/test_git_access_gh_door.py",
+      "standard": "host_portability",
+      "lines": [
+        1072
+      ],
+      "reason": "The line only reads GIT_CONFIG_GLOBAL to check the door hands git a copy of os.environ. The empty config and GIT_AUTHOR_EMAIL/GIT_COMMITTER_EMAIL are both set by door_world in tests/conftest.py, which this file's git tests run under.",
+      "anchor": "GIT_CONFIG_GLOBAL"
+    },
+    {
       "file": "apps/handlers/docker_handler.py",
       "standard": "help_text",
       "lines": [
-        111,
-        117
+        119,
+        128
       ],
       "reason": "The python3 lines are not drone help: both are Dockerfile text, the apt package list and the venv created in the image, run inside a container where drone does not exist, so 'drone @branch' cannot be the instruction.",
       "anchor": "python3"

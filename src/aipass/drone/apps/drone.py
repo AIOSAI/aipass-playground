@@ -135,7 +135,7 @@ def print_help() -> None:
     )
     table.add_row(
         "docker <verb> [options]",
-        "Disposable test boxes: bare, local, dev, main; build, list, shell, rm (drone docker --help)",
+        "Test boxes: bare, local, dev, main; build, list, shell, exec, rm (drone docker --help)",
     )
     table.add_row(
         "@target ... --drone-timeout <n>",

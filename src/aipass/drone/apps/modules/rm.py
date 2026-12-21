@@ -1,9 +1,9 @@
 # =================== AIPass ====================
 # Name: rm.py
 # Description: Module orchestrator for contained safe-delete: in-tree targets move to .archive
-# Version: 1.8.1
+# Version: 1.9.0
 # Created: 2026-06-02
-# Modified: 2026-11-28
+# Modified: 2026-12-21
 # =============================================
 
 """Module orchestrator for contained safe-delete.
@@ -148,7 +148,7 @@ def print_introspection() -> None:
 
 def print_help() -> None:
     """Display help (--help flag)."""
-    console.print("Usage: drone rm [--dot] <path> [<path>...]")
+    console.print("Usage: drone rm [--dot] [--project] <path> [<path>...]")
     console.print()
     console.print("Contained safe-delete: a citizen's own branch and the system temp dir.")
     console.print("Inside the project nothing is deleted: the target MOVES to")
@@ -177,8 +177,17 @@ def print_help() -> None:
     console.print("    target moves into the .archive beside it and every rule here still holds,")
     console.print("    judged against that project. The owner's Desktop (XDG_DESKTOP_DIR, else")
     console.print("    ~/Desktop) counts as one for that seat alone; the Desktop itself stays.")
-    console.print("    Refused to every seat: the provider settings folders ~/.claude and ~/.codex,")
-    console.print("    any other path in no project, anything outside home")
+    console.print("  • In no project, below the owner's home, the verified admin seat's target")
+    console.print("    moves into the .archive beside it too. Refused there: a folder holding a")
+    console.print("    project anywhere below it, and anything in a hidden home folder")
+    console.print("    (~/.<name>/: settings, keys, the secrets store)")
+    console.print("  • --project: the verified admin seat moves a whole project folder (a")
+    console.print("    *_REGISTRY.json or .git in it) into the .archive of the folder holding")
+    console.print("    it, in one rename. A bare path to a project root is refused. Refused")
+    console.print("    even with it: a project holding a citizen, and one that is or holds the")
+    console.print("    AIPass home, a declared root or the project this seat stands in")
+    console.print("  • Refused to every seat: the provider settings folders ~/.claude and ~/.codex,")
+    console.print("    the home itself, anything outside home")
     console.print("  • A dot name is a settings, identity or system file: a target whose OWN name")
     console.print("    starts with a dot, file or folder, is refused. Citizens: always (mail")
     console.print("    @devpulse the path and why). The verified admin seat moves it with --dot,")

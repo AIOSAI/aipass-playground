@@ -1,12 +1,12 @@
 # =================== AIPass ====================
 # Name: docker.py
 # Description: Module orchestrator for drone docker: disposable test boxes it names, lists and removes
-# Version: 1.1.0
+# Version: 1.2.0
 # Created: 2026-11-24
-# Modified: 2026-11-25
+# Modified: 2026-12-03
 # =============================================
 
-"""Disposable docker boxes for testing AIPass: bare, local, dev, main; list, shell, rm.
+"""Docker boxes for testing AIPass: bare, local, dev, main; build, list, shell, exec, rm.
 
 Every box is ``aipass-<verb>-<n>``, labelled and recorded; drone docker never touches another container.
 """
@@ -30,7 +30,7 @@ from aipass.drone.apps.handlers.router_handler import find_project_root
 DRONE_MODULE = {
     "name": "docker",
     "version": "1.0.0",
-    "description": "Disposable docker boxes: bare, local, dev, main; build, list, shell, rm",
+    "description": "Docker boxes: bare, local, dev, main; build, list, shell, exec, rm",
 }
 
 CREATE_VERBS = ("bare", "local", "dev", "main")
@@ -69,6 +69,8 @@ def run(command: str | None = None, args: list[str] | None = None) -> int:
             return list_boxes()
         if command == "shell" and len(args) == 1:
             return shell(args[0])
+        if command == "exec" and len(args) >= 2:
+            return exec_in(args[0], args[1:])
         if command == "rm" and args:
             return remove(args)
         usage = " ".join([command, *args])
@@ -81,27 +83,41 @@ def run(command: str | None = None, args: list[str] | None = None) -> int:
 
 def _parse(args: list[str]) -> dict:
     """The create options; raise BoxRefusal on an unknown flag or a missing value."""
-    opts: dict = {"keep": False, "login": False, "rebuild": False, "with": [], "mount": [], "image": None, "name": None}
-    command = args[args.index("--") + 1 :] if "--" in args else []
-    opts["command"] = command[0] if len(command) == 1 else shlex.join(command) if command else None
+    opts: dict = {
+        "keep": False,
+        "login": False,
+        "rebuild": False,
+        "home": False,
+        "with": [],
+        "mount": [],
+        "mount-rw": [],
+        "image": None,
+        "name": None,
+    }
+    opts["command"] = _command_text(args[args.index("--") + 1 :]) if "--" in args else None
     rest = args[: args.index("--")] if "--" in args else list(args)
     while rest:
         flag = rest.pop(0)
-        if flag in ("--keep", "--login", "--rebuild"):
+        if flag in ("--keep", "--login", "--rebuild", "--home"):
             opts[flag[2:]] = True
             continue
-        if flag not in ("--with", "--mount", "--image", "--name"):
+        if flag not in ("--with", "--mount", "--mount-rw", "--image", "--name"):
             raise box.BoxRefusal(f"unknown option {flag} (drone docker --help)")
         if not rest:
             raise box.BoxRefusal(f"{flag} needs a value")
         value = rest.pop(0)
         if flag == "--with" and value not in box.INSTALLERS:
             raise box.BoxRefusal(f"--with {value} refused: one of {', '.join(box.INSTALLERS)}")
-        if flag in ("--with", "--mount"):
+        if flag in ("--with", "--mount", "--mount-rw"):
             opts[flag[2:]].append(value)
         else:
             opts[flag[2:]] = value
     return opts
+
+
+def _command_text(words: list[str]) -> str | None:
+    """One word is a shell script as given; several keep their quoting; none is None."""
+    return words[0] if len(words) == 1 else shlex.join(words) if words else None
 
 
 def _ready() -> int:
@@ -121,6 +137,7 @@ def create(verb: str, args: list[str]) -> int:
     image_ref = opts["image"] or box.host_image_ref()
     box.check_apt_base(image_ref)
     mounts = [box.check_mount(p) for p in opts["mount"]]
+    writable = [box.check_writable(p, resolve_aipass_home().path) for p in opts["mount-rw"]]
     if _ready():
         return EXIT_NO_DOCKER
     repo_root = _checkout(verb) if verb != "bare" else None
@@ -135,7 +152,7 @@ def create(verb: str, args: list[str]) -> int:
     name = opts["name"] or box.next_name(verb, box.read_rows())
     box.check_free(name)
     console.print(f"{name}  ({verb}, {image_ref}{', kept' if opts['keep'] else ''})", markup=False, highlight=False)
-    return box.launch(verb, name, image_ref, opts, mounts, repo_root, url, tty=sys.stdin.isatty())
+    return box.launch(verb, name, image_ref, opts, mounts, repo_root, url, tty=sys.stdin.isatty(), writable=writable)
 
 
 def _checkout(verb: str) -> Path:
@@ -220,17 +237,34 @@ def list_boxes() -> int:
         console.print(f"{gone} earlier box(es) gone (ran with --rm, or removed outside drone)", markup=False)
     for tag, age, state in box.base_images():
         console.print(f"base image  {tag:<28} {age:<19} {state}", markup=False, highlight=False)
-    for vol in box.login_volumes() or ["no login volumes"]:
-        console.print(f"login volume  {vol}" if vol.startswith("aipass-") else vol, markup=False)
+    vols = box.box_volumes()
+    for vol in vols:
+        kind = "home" if vol.startswith(box.HOME_VOLUME_PREFIX) else "login"
+        console.print(f"{kind} volume  {vol}", markup=False)
+    if not any(v.startswith("aipass-login-") for v in vols):
+        console.print("no login volumes", markup=False)
     return 0
 
 
 def shell(name: str) -> int:
-    """Start a stopped box, open a login shell in it, and stop it again so it is left as found."""
+    """Open a login shell in a box, left as found: a running box stays running, a stopped one is stopped again."""
+    return _in_box(name, ["docker", "exec", "-it", name, "bash", "-l"])
+
+
+def exec_in(name: str, words: list[str]) -> int:
+    """Run one command in a box, left as found; the command's exit code."""
+    command = _command_text(words[1:] if words[0] == "--" else words)
+    if command is None:
+        raise box.BoxRefusal(f"drone docker exec {name} needs a command after the name (drone docker --help)")
+    return _in_box(name, box.exec_argv(name, command, sys.stdin.isatty()))
+
+
+def _in_box(name: str, argv: list[str]) -> int:
+    """Run *argv* attached in one of its boxes; start it first and stop it after only when it was stopped."""
     if _ready():
         return EXIT_NO_DOCKER
     if box.own_box(name) == "running":
-        return box.attach(["docker", "exec", "-it", name, "bash", "-l"])
+        return box.attach(argv)
     box.docker(["start", name])
     try:
         if box.live_states().get(name) != "running":
@@ -238,7 +272,7 @@ def shell(name: str) -> int:
                 f"{name} does not stay up when started (a box made before drone docker ran boxes on sleep); "
                 f"drone docker rm {name} and make it again"
             )
-        return box.attach(["docker", "exec", "-it", name, "bash", "-l"])
+        return box.attach(argv)
     finally:
         box.stop(name)
 
@@ -249,6 +283,8 @@ def remove(args: list[str]) -> int:
         return EXIT_NO_DOCKER
     if args == ["--login"]:
         return remove_login()
+    if len(args) == 2 and args[0] == "--home":
+        return remove_home(args[1])
     if args == ["--all"]:
         states = box.live_states()
         names = [n for n in box.boxes(box.read_rows()) if n in states]
@@ -273,7 +309,7 @@ def remove(args: list[str]) -> int:
 
 def remove_login() -> int:
     """Remove the aipass-login-* volumes, clearing every sign-in; docker's refusal of one in use passes through."""
-    vols = [v for v in box.login_volumes() if v in box.LOGIN_VOLUMES]
+    vols = [v for v in box.box_volumes() if v in box.LOGIN_VOLUMES]
     if not vols:
         console.print("no login volumes to remove", markup=False)
         return 0
@@ -288,12 +324,29 @@ def remove_login() -> int:
     return result.returncode
 
 
+def remove_home(name: str) -> int:
+    """Remove one box's home volume, aipass-home-<name>; docker's refusal of one in use passes through."""
+    box.check_name(name)
+    vol = f"{box.HOME_VOLUME_PREFIX}{name}"
+    if vol not in box.box_volumes():
+        raise box.BoxRefusal(f"no home volume {vol} on this machine")
+    result = box.docker(["volume", "rm", vol])
+    if result.returncode != 0:
+        error(result.stderr.strip())
+        return result.returncode
+    box.record({"event": "home_removed", "volume": vol})
+    console.print(f"removed {vol}", markup=False)
+    return 0
+
+
 def print_introspection() -> None:
     """Display module overview (no args)."""
     console.print()
-    console.print("[bold cyan]docker — Disposable Test Boxes[/bold cyan]")
+    console.print("[bold cyan]docker — Test Boxes[/bold cyan]")
     console.print()
-    console.print("[dim]Containers that match this machine: bare, local, dev, main; build, list, shell, rm.[/dim]")
+    console.print(
+        "[dim]Containers that match this machine: bare, local, dev, main; build, list, shell, exec, rm.[/dim]"
+    )
     console.print()
     console.print("Run [green]'drone docker --help'[/green] for usage information")
     console.print()
@@ -302,7 +355,7 @@ def print_introspection() -> None:
 def print_help() -> None:
     """Display help (--help flag): headings and verbs styled, the text escaped so its brackets print."""
     console.print()
-    console.print("[bold cyan]drone docker[/bold cyan] — Disposable Test Boxes")
+    console.print("[bold cyan]drone docker[/bold cyan] — Test Boxes")
     console.print()
     console.print("[bold cyan]Usage:[/bold cyan]")
     console.print(escape("  drone docker <verb> [options] [-- <command>]"), highlight=False, soft_wrap=True)
@@ -345,14 +398,23 @@ removes only those; never any other container.""",
                        the tag, cached or built, and the wall time. Run it after the Dockerfile changes
   list                 its boxes: name, verb, age, running or stopped, kept or rm on exit; then each
                        base image, current or stale against the Dockerfile text; then the
-                       aipass-login-* volumes, or "no login volumes"
-  shell <name>         start a kept box if stopped, open a shell in it, stop it again on exit
-  rm <name>... | --all stop and remove its boxes; a name it did not make is refused
+                       aipass-login-* and aipass-home-* volumes, or "no login volumes"
+  shell <name>         open a shell in a kept box; one that was stopped is started, then stopped
+                       again on exit; one that was running stays running
+  exec <name> -- <cmd> run one command in a kept box, unattended, left as found like shell; exits
+                       with the command's exit code
+  rm <name>... | --all stop and remove its boxes; a name it did not make is refused; a home
+                       volume stays
+  rm --home <name>     remove the box's home volume aipass-home-<name>: the box's files are gone
   rm --login           remove the aipass-login-* volumes: this is how a sign-in is cleared
                        (docker refuses a volume a container still uses; that refusal is shown)""",
     "options": """  --keep               do not remove on exit (default: removed on exit)
   --with <cli>         install claude, codex or opencode with its vendor installer (repeatable)
   --mount <path>       bind a host directory read-only at /mnt/<basename> (repeatable)
+  --mount-rw <path>    bind it writable at /mnt/<basename> (repeatable); refused as --mount is,
+                       and for the AIPass tree that runs this machine, inside it or above it
+  --home               /home/aipass on the volume aipass-home-<name>: the box's files survive
+                       rm and a remake with the same --name and --home
   --login              named volumes for ~/.claude, ~/.codex, ~/.config/opencode in the box
   --image <ref>        base image (default: this machine's ID:VERSION_ID; ubuntu or debian only)
   --rebuild            rebuild the cached base image (--no-cache)
@@ -361,7 +423,10 @@ removes only those; never any other container.""",
   -- <command>         one argument is a shell script; multiple arguments retain their quoting""",
     "rules": """  Host credential paths (~/.claude, ~/.codex, ~/.config/opencode, ~/.secrets, ~/.ssh, ~/.config/gh,
   ~/.git-credentials, ~/.netrc, ~/.aws, ~/.gnupg, ~/.docker, ~/.kube) never mount, nor any path
-  inside or directory holding one. --login is the only state carried between boxes.
+  inside or directory holding one. --login and --home are the only state carried between boxes.
+  The box user aipass has the user id and group id of whoever runs drone docker, so files it
+  writes under --mount-rw belong to that user on the host; the base's own user at that id
+  (ubuntu on an ubuntu base) is removed with its home.
   Docker absent or its daemon down: one line, exit 2.
   Every box runs sleep under --init; the script or shell runs through docker exec, and the box is
   stopped after (a kept box stays, stopped, and can always be entered again with shell).
@@ -370,6 +435,8 @@ removes only those; never any other container.""",
     "examples": """  drone docker bare
   drone docker local --with claude --login
   drone docker dev --keep
+  drone docker bare --keep --home --name work --mount-rw ~/Projects/demo
+  drone docker exec work -- 'cd /mnt/demo && pytest -q'
   drone docker bare -- 'cat /etc/os-release'
   drone docker rm aipass-dev-1""",
 }
