@@ -9,7 +9,7 @@ PyPI version — not the changelog header.
 
 ---
 
-## [Unreleased]
+## [2026-12-21] — v0.1.2: drone rm cleans for the admin seat, the git door makes and archives repositories and joins unrelated histories, docker boxes fit for long work
 
 ### Added
 
