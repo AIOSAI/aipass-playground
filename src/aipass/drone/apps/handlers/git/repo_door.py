@@ -1,9 +1,9 @@
 # =================== AIPass ====================
 # Name: repo_door.py
 # Description: The external-repo door — git verbs in another repo, admin seat only, every use recorded
-# Version: 1.16.0
+# Version: 1.16.1
 # Created: 2026-09-13
-# Modified: 2026-12-11
+# Modified: 2026-12-21
 # =============================================
 
 """The external-repo door: ``drone @git <verb> --repo <path>``.
@@ -222,6 +222,8 @@ def help_block() -> str:
         "  replayed on top of the upstream (git rebase), so the upstream's commits stay and\n"
         "  push then fast-forwards GitHub. Shared history is refused. A file both sides hold\n"
         "  with different content stops it: the rebase is aborted and git's words printed.\n"
+        "  When both add .gitignore, leave it out of the local first commit, join, then\n"
+        "  commit your lines on top of GitHub's file.\n"
         "  <path> is absolute, or relative to the AIPass root (not your cwd), and must be\n"
         "  that repo's top level. --repo=<path> works too, in any slot.\n"
         "  Checked on EVERY use against @ai_mail's verified-caller rail — the 5-leg admin\n"

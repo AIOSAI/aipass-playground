@@ -95,7 +95,9 @@ shares history with its upstream (plain `merge-upstream` serves that one). Other
 are, and the answer lists both sides and the new HEAD. Only the local commits get new shas, and they
 were never pushed, so nothing on GitHub is rewritten and the next `push` fast-forwards it. A file both
 sides hold with different content stops the replay: `git rebase --abort` puts the branch back and
-the refusal prints git's own words (`CONFLICT (add/add): ... README.md`). The owner made the remote
+the refusal prints git's own words (`CONFLICT (add/add): ... README.md`). A `.gitignore` both sides
+add is the usual case: the local first commit leaves it out, the join runs clean, and the local
+lines go on top of GitHub's file as a commit of their own. The owner made the remote
 to be joined, so this is the owner's call `sync` names, given for this one shape.
 A `push --repo` that GitHub rejects because origin holds commits the branch lacks ends with a hint
 naming `fetch`, `sync`, `merge-upstream` and `merge-upstream --unrelated`; a push in AIPass itself
