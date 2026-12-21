@@ -60,7 +60,8 @@ A record carries: `timestamp`, `lane`, `outcome`, `caller`, `cwd`, `requested` (
 `path` (resolved), `reason`, `kind`, `size_bytes`, `entry_count`, `measured`. A move's record has
 outcome `moved` and one key more, `moved_to`, the path it now lives at; the admin seat's crossing
 of the sibling guard or the own-branch rule adds `exemption: "admin"`, its `--dot` lift `exemption: "dot"`, and both
-together `exemption: "admin+dot"`; a move in another project leads with `elsewhere`, one on the owner's Desktop with `desktop`. A stale-mode record
+together `exemption: "admin+dot"`; a move in another project leads with `elsewhere`, one on the owner's Desktop with `desktop`,
+one in no project with `loose`, a whole project folder with `project`. A stale-mode record
 carries two more, `mode` and `age` (as typed), and its prax line names both; a plain delete's
 record keeps exactly the twelve, byte for byte.
 
@@ -174,7 +175,7 @@ crossing a citizen's tree there adds the sibling exemption too. The record lands
 
 - **Every other rule holds:** carve-outs, a `.archive` target, a citizen's branch root, a folder
   holding a citizen, that project's root itself, the dot-name rule with `--dot`, no overwrite.
-- **The owner's Desktop is the one place in no project the admin seat reaches.** The owner keeps
+- **The owner's Desktop is named apart from the rest of no project.** The owner keeps
   scratch folders there. `owner_desktop()` reads `XDG_DESKTOP_DIR` from `user-dirs.dirs` in
   `$XDG_CONFIG_HOME` (else `~/.config`), and takes `~/Desktop` when no setting names one. The
   Desktop then stands in for the project: everything below it is judged as above, bytecode is
@@ -182,9 +183,24 @@ crossing a citizen's tree there adds the sibling exemption too. The record lands
   carries `exemption: "desktop"` (`"desktop+admin"`, `"desktop+admin+dot"`), and the move's note
   says "on the owner's Desktop". A Desktop setting that points outside the home, or at the home
   itself (how xdg-user-dirs marks a disabled Desktop), opens nothing.
+- **A path in no project moves too.** Below the owner's home and in no project (a loose file
+  beside a folder of repositories, a scratch folder), the home stands in for the project: the
+  target moves into the `.archive` beside it, judged as above, with `exemption: "loose"`
+  (`"loose+admin"`) and the note "in no project". Two refusals are this lane's own: a folder that
+  holds a project anywhere below it (a project moves whole, by itself, with `--project`; one already
+  inside a `.archive` is retired and does not count; a folder the walk cannot list stays), and anything under a hidden home folder (`~/.<name>/`: settings,
+  keys and the secrets store).
+- **A whole project folder moves with `--project`, never by a bare path.** Without the flag a
+  project's root is refused, and the refusal names the flag. With it, in any slot, the
+  folder moves in one rename into the `.archive` of the folder that holds it, `exemption: "project"`
+  (`"project+admin"`), the note "a whole project by --project". Still refused: a project holding a
+  citizen, and one that is or holds a live root: the AIPass home (`resolve_aipass_home()`), a
+  declared root (@memory's `declared_roots()`; unreadable roots refuse) or the project the seat
+  stands in. A dot-named project folder also needs `--dot`.
 - **Refused to every seat, the admin included:** the provider settings folders `~/.claude` and
-  `~/.codex`, any other path in no project, the home itself and anything outside it.
-- **The command is the same one:** `drone rm <absolute path>`, with `--dot` for a dot name.
+  `~/.codex`, the home itself and anything outside it.
+- **The command is the same one:** `drone rm <absolute path>`, with `--dot` for a dot name and
+  `--project` for a whole project folder.
 
 ---
 

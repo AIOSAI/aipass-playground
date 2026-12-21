@@ -30,7 +30,8 @@ drone @git status                 # Read-only git, available to every branch
   a door for repositories that are not AIPass, and one audit line per use of it.
 - **Deletes, and records it.** `drone rm` is the only sanctioned delete path in the fleet. Inside
   the project it moves the target to the `.archive` beside it; every move, delete and refusal
-  lands in an audit store and in the logs.
+  lands in an audit store and in the logs. The verified admin seat also cleans below the owner's
+  home where no project is, and moves a retired project folder whole with `--project`.
 - **Discovers.** Commands are read from the branches themselves, so the inventory is generated
   rather than written down.
 - **Makes disposable test boxes.** `drone docker` runs clean Ubuntu or Debian containers, blocks
